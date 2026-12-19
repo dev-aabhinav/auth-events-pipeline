@@ -1,0 +1,254 @@
+# Architecture
+
+Status: **design draft (M0)**. Each section is updated in the milestone that
+builds it. Anything not yet verified against the running system is marked
+*to verify*. All data in this project is synthetic.
+
+## 1. What the system does
+
+Keycloak (the identity server) records every login, failed login, token
+refresh, logout and admin change in its own database. Every 15 minutes the
+pipeline copies the new events out through Keycloak's Admin REST API, cleans
+and validates them, and loads them **idempotently** (running the same window
+twice never creates duplicates) into PostgreSQL and, optionally, BigQuery.
+A daily job builds summary tables, and Grafana shows security and
+pipeline-health dashboards.
+
+## 2. Components
+
+```mermaid
+flowchart LR
+    subgraph src[Source]
+        SIM[Simulator<br/>fake users, scenario modes] -->|real login/token/admin<br/>HTTP endpoints| KC[Keycloak 26.8]
+        KC --> KCDB[(Keycloak DB<br/>PostgreSQL 18)]
+    end
+
+    subgraph orch[Airflow 3.4 - LocalExecutor]
+        D1[DAG 1: auth_events_incremental<br/>every 15 min]
+        D2[DAG 2: auth_events_daily_summary<br/>daily]
+        AFDB[(Airflow metadata DB<br/>PostgreSQL 18)]
+    end
+
+    subgraph wh[Warehouse - PostgreSQL 18]
+        RAW[(raw_events)]
+        FACT[(fact_auth_events<br/>partitioned by day)]
+        Q[(quarantine_events)]
+        ST[(pipeline_state<br/>watermark)]
+        RUNS[(pipeline_runs)]
+        SUM[(daily summaries +<br/>suspicious_activity)]
+    end
+
+    BQ[(BigQuery<br/>partitioned + clustered<br/>optional)]
+    GF[Grafana<br/>provisioned dashboards]
+
+    KC -->|Admin REST API<br/>service-account token| D1
+    D1 --> RAW & FACT & Q & ST & RUNS
+    D1 -.->|only if credentials set| BQ
+    D2 --> SUM
+    FACT --> D2
+    FACT & SUM & RUNS & Q --> GF
+```
+
+| Component | Role | Hostel-register analogy |
+|---|---|---|
+| Keycloak | Issues logins and tokens, records events | The security guard writing the logbook |
+| Simulator | Generates synthetic traffic through Keycloak's real endpoints | Pretend residents walking through the gate |
+| DAG 1 extract | Pages through new events since the watermark minus overlap | The warden's clerk collecting new pages every 15 minutes |
+| `pipeline_state` | Watermark per stream (user events, admin events) | The clerk's bookmark: "copied up to 10:45" |
+| Overlap window | Re-reads the last 10 minutes each run | Re-reading the last few lines in case the guard wrote late |
+| Transform | Flatten, UTC, usernames, tags, IP hashing | Rewriting scribbles neatly in one format and one clock |
+| Validate + quarantine | Bad rows set aside with a reason | The "check later" tray |
+| Idempotent load | Upsert keyed by event key | Copying a page twice never makes two entries |
+| Daily partitions | One partition per event date | One register book per day |
+| DAG 2 | Daily summaries, lookback recompute | The warden's daily report |
+
+## 3. DAG 1: `auth_events_incremental` (every 15 minutes)
+
+```mermaid
+flowchart LR
+    A[extract_user_events] --> C[transform]
+    B[extract_admin_events] --> C
+    U[refresh_user_lookup] --> C
+    C --> V[validate]
+    V --> P[load_postgres<br/>+ advance watermark<br/>same transaction]
+    P --> G[load_bigquery<br/>skipped without credentials]
+    G --> M[record_run_metrics]
+```
+
+Each Airflow run owns a **data interval** `[start, end)`. The extract window is
+`[watermark - overlap, end)`. The raw API responses are stored before
+transforming, so any run can be replayed. Only small summaries (row counts,
+raw batch IDs) travel between tasks through XCom; data itself goes through the
+warehouse.
+
+*To verify in M1 (ADR on the events API):* whether `dateFrom`/`dateTo` filter by
+day or by timestamp, how `first`/`max` paging works, the sort order, and
+whether each event has a stable `id`. If filtering is only by day, the extractor
+requests whole days and filters to the window in code.
+
+### Watermark meaning (draft, final in the M2 ADR)
+The watermark is the end of the last window whose events were fully loaded.
+It moves forward only in the same database transaction that loads the rows,
+and only forward (`GREATEST(old, new)`), so a backfill of an old window can
+never move it backwards.
+
+## 4. DAG 2: `auth_events_daily_summary` (daily)
+
+```mermaid
+flowchart LR
+    W[wait for the day's<br/>incremental runs] --> H[logins_per_hour]
+    W --> F[failure_rate_per_user]
+    W --> AD[admin_actions_daily]
+    W --> S[suspicious_activity]
+```
+Each task recomputes the last 3 days (lookback) with
+`DELETE days; INSERT days` in one transaction.
+
+## 5. Key run sequences
+
+### 5.1 A normal 15-minute run
+```mermaid
+sequenceDiagram
+    participant AF as Airflow scheduler
+    participant EX as extract
+    participant KC as Keycloak Admin API
+    participant WH as Warehouse (PostgreSQL)
+    AF->>EX: run for interval [10:30, 10:45)
+    EX->>WH: read watermark (10:30)
+    EX->>KC: get token (client credentials)
+    loop pages until a short page
+        EX->>KC: GET events from 10:20 (overlap 10 min), first=n, max=100
+        KC-->>EX: page of events (JSON)
+        EX->>WH: insert raw response into raw_events
+    end
+    EX->>WH: transform + validate (bad rows -> quarantine)
+    EX->>WH: BEGIN, stage, INSERT fact ON CONFLICT DO NOTHING,<br/>set watermark = 10:45, COMMIT
+    EX->>WH: insert pipeline_runs row (counts, durations, status)
+```
+
+### 5.2 A crash after loading but before the watermark update
+```mermaid
+sequenceDiagram
+    participant EX as load task
+    participant WH as Warehouse
+    EX->>WH: BEGIN
+    EX->>WH: INSERT INTO fact ... ON CONFLICT DO NOTHING
+    Note over EX: process killed here
+    WH-->>WH: transaction never committed -> rolled back<br/>(no rows, watermark unchanged)
+    Note over EX: Airflow retries the task
+    EX->>WH: BEGIN, same INSERT, watermark update, COMMIT
+    Note over WH: rows loaded once, watermark advanced once
+```
+Because rows and watermark commit together, there is no state in which rows
+are loaded but the watermark is not (or the reverse). Even if they were
+separate, `ON CONFLICT DO NOTHING` would make the retry harmless: crash tests in
+M4 prove 0 duplicates either way.
+
+### 5.3 A late-arriving event
+```mermaid
+sequenceDiagram
+    participant KC as Keycloak
+    participant R1 as Run at 10:45
+    participant R2 as Run at 11:00
+    Note over KC: event happens at 10:41<br/>but becomes visible at 10:47
+    R1->>KC: read [10:20, 10:45) - event not visible yet
+    R1->>R1: watermark = 10:45
+    R2->>KC: read [10:35, 11:00) - overlap covers 10:41
+    KC-->>R2: event (time 10:41)
+    R2->>R2: loaded. Events already loaded in the overlap<br/>are skipped by the event key
+```
+Events later than the overlap window are not caught by the incremental run; the
+limit and how to widen it are documented in `IDEMPOTENCY_AND_LATE_DATA.md`.
+
+### 5.4 A backfill
+```mermaid
+sequenceDiagram
+    participant U as Operator
+    participant AF as Airflow
+    participant P as DAG 1 runs
+    participant WH as Warehouse
+    U->>AF: backfill DAG 1 for 2026-12-01 .. 2026-12-03
+    AF->>P: one run per 15-min interval in the range
+    P->>WH: load each window (ON CONFLICT DO NOTHING)
+    P->>WH: watermark = GREATEST(current, window end) - never moves back
+    Note over WH: rows already present are skipped -> no duplicates
+```
+Keycloak only keeps events until its configured expiry, so a backfill cannot go
+further back than that; beyond it, replay from `raw_events`.
+
+## 6. Data model (draft)
+
+```mermaid
+erDiagram
+    raw_events {
+        bigint raw_id PK
+        text run_id
+        text stream "user | admin"
+        timestamptz window_start
+        timestamptz window_end
+        int page_number
+        jsonb payload "API response, unchanged"
+        timestamptz fetched_at
+    }
+    fact_auth_events {
+        date event_date PK "partition key"
+        text event_key PK
+        timestamptz event_time "UTC"
+        text realm
+        text event_type
+        text category "success|failure|token|logout|admin_action"
+        text client_id
+        text user_id
+        text username
+        text session_id
+        text ip_hash
+        text error
+        jsonb details
+        text run_id
+    }
+    quarantine_events {
+        bigint quarantine_id PK
+        text run_id
+        text event_key
+        text[] reasons
+        jsonb row_data
+        timestamptz quarantined_at
+    }
+    pipeline_state {
+        text stream PK
+        timestamptz watermark
+        timestamptz updated_at
+    }
+    pipeline_runs {
+        text run_id PK
+        timestamptz window_start
+        timestamptz window_end
+        int rows_extracted
+        int rows_loaded
+        int rows_quarantined
+        int duplicates_skipped
+        jsonb step_durations_ms
+        text status
+    }
+    raw_events ||--o{ fact_auth_events : "transformed into"
+    pipeline_runs ||--o{ raw_events : run_id
+    pipeline_runs ||--o{ quarantine_events : run_id
+```
+Exact columns, types and summary tables are finalised in `DATA_MODEL.md` as
+each milestone builds them.
+
+### Partitioning and clustering
+- PostgreSQL: `fact_auth_events` is range-partitioned by `event_date`, one
+  partition per day, plus a default partition. Primary key
+  `(event_date, event_key)`; PostgreSQL requires the partition column in unique
+  keys of partitioned tables.
+- BigQuery: partitioned by `event_date`, clustered by `realm, event_type`.
+
+## 7. Planned decisions (ADR written when verified)
+| Topic | Milestone |
+|---|---|
+| Keycloak events API: time filter granularity, paging, ordering, IDs | M1 |
+| Event key: Keycloak ID vs deterministic hash, collision risk | M2 |
+| Raw landing in a table vs files | M2 |
+| IP privacy: HMAC hash vs truncation, retention | M3 |
+| Upsert policy: `DO NOTHING` vs `DO UPDATE` | M4 |
