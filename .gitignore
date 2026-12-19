@@ -1,0 +1,39 @@
+# --- Secrets: never commit these -------------------------------------------
+# Real environment values (passwords, client secrets, hash keys).
+.env
+*.env
+!.env.example
+# Google Cloud service-account keys. Keep the key file outside the repo, or in
+# the secrets/ folder below, which is ignored as a whole.
+secrets/
+*service-account*.json
+gcp-key*.json
+*-sa-key.json
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Airflow (created at runtime when Airflow runs) -------------------------
+logs/
+airflow.db
+airflow.cfg
+webserver_config.py
+
+# --- Local data and editors -------------------------------------------------
+# Bench raw outputs live in bench/results/ and ARE committed; scratch runs are not.
+bench/scratch/
+*.log
+.DS_Store
+.idea/
+.vscode/
