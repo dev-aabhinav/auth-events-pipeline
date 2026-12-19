@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **design draft (M0)**. Each section is updated in the milestone that
+Status: **design draft, updated in M1** (source and simulator built, events API verified). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -81,16 +81,43 @@ transforming, so any run can be replayed. Only small summaries (row counts,
 raw batch IDs) travel between tasks through XCom; data itself goes through the
 warehouse.
 
-*To verify in M1 (ADR on the events API):* whether `dateFrom`/`dateTo` filter by
-day or by timestamp, how `first`/`max` paging works, the sort order, and
-whether each event has a stable `id`. If filtering is only by day, the extractor
-requests whole days and filters to the window in code.
+**Events API behaviour (verified in M1, ADR 0015).** Keycloak 26.8.3 filters by
+epoch milliseconds with both bounds inclusive, orders by time only (no
+tie-breaker), pages with `first`/`max` (default 100), and gives every event a
+stable UUID `id`. Same-millisecond events occur, so the extractor pages **by
+time, not by offset**: when a page is full it fetches the whole last
+millisecond in one request and continues after it.
+
+```mermaid
+flowchart TD
+    S[cursor = window start] --> R["GET events: dateFrom=cursor, dateTo=end-1,<br/>direction=asc, first=0, max=N"]
+    R --> F{page full?}
+    F -- no --> D[keep all rows, done]
+    F -- yes --> K["t = time of last row<br/>keep rows with time < t"]
+    K --> T["GET all events at exactly t<br/>(dateFrom=dateTo=t, max=-1)"]
+    T --> C[cursor = t + 1] --> R
+```
 
 ### Watermark meaning (draft, final in the M2 ADR)
 The watermark is the end of the last window whose events were fully loaded.
 It moves forward only in the same database transaction that loads the rows,
 and only forward (`GREATEST(old, new)`), so a backfill of an old window can
 never move it backwards.
+
+## 3b. Source and simulator (built in M1)
+
+```mermaid
+flowchart LR
+    subgraph sim[simulator container, stdlib only]
+        P[scenarios.py<br/>seeded plan of timed actions] --> RU[runner.py<br/>8 threads, on schedule]
+    end
+    RU -->|password / refresh grant, logout<br/>X-Forwarded-For: fake IP| TOK[OIDC endpoints]
+    RU -->|admin-cli token as fake staff| ADM[Admin REST API]
+    TOK & ADM --> KC[(Keycloak events +<br/>admin events, 7-day expiry)]
+    PE[pipeline-extractor<br/>view-events, view-users,<br/>kc-admin-api scope] -->|read only| KC
+```
+Modes: normal, spike (10×), quiet, brute-force, admin (ADR 0016). All
+identities are synthetic: RFC 2606 email domain, RFC 5737 IP ranges.
 
 ## 4. DAG 2: `auth_events_daily_summary` (daily)
 
@@ -116,8 +143,8 @@ sequenceDiagram
     AF->>EX: run for interval [10:30, 10:45)
     EX->>WH: read watermark (10:30)
     EX->>KC: get token (client credentials)
-    loop pages until a short page
-        EX->>KC: GET events from 10:20 (overlap 10 min), first=n, max=100
+    loop pages by time until a short page
+        EX->>KC: GET events dateFrom=cursor (starts 10:20, overlap 10 min), max=100
         KC-->>EX: page of events (JSON)
         EX->>WH: insert raw response into raw_events
     end
@@ -247,7 +274,6 @@ each milestone builds them.
 ## 7. Planned decisions (ADR written when verified)
 | Topic | Milestone |
 |---|---|
-| Keycloak events API: time filter granularity, paging, ordering, IDs | M1 |
 | Event key: Keycloak ID vs deterministic hash, collision risk | M2 |
 | Raw landing in a table vs files | M2 |
 | IP privacy: HMAC hash vs truncation, retention | M3 |

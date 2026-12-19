@@ -20,7 +20,9 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0012](0012-ci-github-actions.md) | GitHub Actions CI | Accepted |
 | [0013](0013-demo-hosting-local-compose.md) | Local Docker Compose + recorded demo | Accepted |
 | [0014](0014-configuration-and-secrets.md) | Config from env vars / Airflow connections, no secrets in git | Accepted |
+| [0015](0015-keycloak-events-api-behaviour.md) | Keycloak events API behaviour; page by time, not offset | Accepted (verified) |
+| [0016](0016-event-simulator-design.md) | Event simulator: real endpoints, synthetic identities, seeded plans | Accepted |
 
 Planned, written in the milestone where they can be verified:
-Keycloak events API filtering/paging/IDs (M1), event key (M2), raw landing (M2),
+event key (M2), raw landing (M2),
 IP privacy (M3), upsert policy `DO NOTHING` vs `DO UPDATE` (M4).
