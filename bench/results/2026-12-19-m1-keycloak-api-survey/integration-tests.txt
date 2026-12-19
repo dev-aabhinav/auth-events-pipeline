@@ -1,0 +1,12 @@
+tests/integration/test_keycloak_events_api.py::test_service_account_can_read_events_and_users PASSED [  9%]
+tests/integration/test_keycloak_events_api.py::test_default_page_is_100_newest_first PASSED [ 18%]
+tests/integration/test_keycloak_events_api.py::test_direction_asc_sorts_oldest_first[events] PASSED [ 27%]
+tests/integration/test_keycloak_events_api.py::test_direction_asc_sorts_oldest_first[admin-events] PASSED [ 36%]
+tests/integration/test_keycloak_events_api.py::test_epoch_millis_filter_is_inclusive_on_both_ends[events] PASSED [ 45%]
+tests/integration/test_keycloak_events_api.py::test_epoch_millis_filter_is_inclusive_on_both_ends[admin-events] PASSED [ 54%]
+tests/integration/test_keycloak_events_api.py::test_date_string_means_the_whole_utc_day PASSED [ 63%]
+tests/integration/test_keycloak_events_api.py::test_malformed_date_is_rejected PASSED [ 72%]
+tests/integration/test_keycloak_events_api.py::test_every_event_has_a_unique_id_that_is_stable PASSED [ 81%]
+tests/integration/test_keycloak_events_api.py::test_first_and_max_page_through_a_closed_window PASSED [ 90%]
+tests/integration/test_keycloak_events_api.py::test_admin_events_carry_representation_without_passwords PASSED [100%]
+====================== 11 passed, 31 deselected in 0.41s =======================

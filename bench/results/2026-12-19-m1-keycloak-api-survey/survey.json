@@ -1,0 +1,27 @@
+{
+  "user_events": 897,
+  "admin_events": 82,
+  "first_event_time_ms": 1797716818067,
+  "last_event_time_ms": 1797717194242,
+  "user_events_by_type_and_error": {
+    "REFRESH_TOKEN/None": 327,
+    "LOGIN/None": 304,
+    "LOGOUT/None": 152,
+    "LOGIN_ERROR/invalid_user_credentials": 97,
+    "LOGIN_ERROR/user_disabled": 10,
+    "CLIENT_LOGIN/None": 5,
+    "LOGIN_ERROR/user_not_found": 2
+  },
+  "admin_events_by_operation_and_resource": {
+    "CREATE/USER": 66,
+    "UPDATE/USER": 13,
+    "CREATE/REALM_ROLE_MAPPING": 2,
+    "DELETE/REALM_ROLE_MAPPING": 1
+  },
+  "milliseconds_with_more_than_one_user_event": 3,
+  "max_user_events_in_one_millisecond": 2,
+  "user_events_without_id": 0,
+  "duplicate_user_event_ids": 0,
+  "user_events_without_user_id": 2,
+  "user_events_without_session_id": 114
+}
