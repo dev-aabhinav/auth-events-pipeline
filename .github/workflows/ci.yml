@@ -1,0 +1,49 @@
+# Continuous integration: runs on every push to main and on pull requests.
+# A red CI means: do not build on top of this commit until it is fixed.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: CI only needs to read the code.
+permissions:
+  contents: read
+
+# If a new commit is pushed while CI is still running for the old one,
+# cancel the old run: only the latest commit's result matters.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          # Same Python as the Airflow image (ADR 0004).
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Format check (ruff)
+        run: ruff format --check .
+
+      - name: Type-check (mypy, strict)
+        run: mypy
+
+      - name: Unit tests (pytest)
+        # Integration tests (-m integration) need the Docker stack and run locally.
+        run: pytest -v
+
+  # The DAG import test job is added in M5, when the DAGs exist.
