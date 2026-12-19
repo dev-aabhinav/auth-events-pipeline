@@ -1,0 +1,26 @@
+# Architecture Decision Records
+
+One file per significant decision: context, decision, alternatives and why each
+was rejected, consequences, and a short interview answer. A decision is changed
+by writing a new ADR that supersedes the old one, never by silently editing it.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-repository-layout-and-thin-dags.md) | Repo layout; logic in `pipeline/`, DAGs stay thin | Accepted |
+| [0002](0002-identity-server-keycloak.md) | Keycloak 26.8 as the event source | Accepted |
+| [0003](0003-orchestration-airflow-3.md) | Apache Airflow 3.4 (not 2.x), LocalExecutor, TaskFlow | Accepted |
+| [0004](0004-python-3-12.md) | Python 3.12 | Accepted |
+| [0005](0005-transform-with-pandas.md) | Pandas for transforms | Accepted |
+| [0006](0006-validation-custom-rules.md) | Custom Pandas validation rules + quarantine | Accepted |
+| [0007](0007-local-warehouse-postgresql.md) | PostgreSQL 18, declarative partitioning by day | Accepted |
+| [0008](0008-cloud-warehouse-bigquery.md) | BigQuery, partitioned + clustered, optional | Accepted (sandbox limits to verify in M6) |
+| [0009](0009-summary-tables-sql-in-airflow.md) | Summary tables as plain SQL run by Airflow | Accepted |
+| [0010](0010-dashboard-grafana.md) | Grafana with provisioned dashboards | Accepted |
+| [0011](0011-testing-strategy.md) | pytest: unit with recorded fixtures, integration on Docker | Accepted |
+| [0012](0012-ci-github-actions.md) | GitHub Actions CI | Accepted |
+| [0013](0013-demo-hosting-local-compose.md) | Local Docker Compose + recorded demo | Accepted |
+| [0014](0014-configuration-and-secrets.md) | Config from env vars / Airflow connections, no secrets in git | Accepted |
+
+Planned, written in the milestone where they can be verified:
+Keycloak events API filtering/paging/IDs (M1), event key (M2), raw landing (M2),
+IP privacy (M3), upsert policy `DO NOTHING` vs `DO UPDATE` (M4).
