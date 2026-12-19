@@ -1,0 +1,120 @@
+{
+  "realm": "demo",
+  "displayName": "Demo hostel (synthetic data only)",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "bruteForceProtected": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+
+  "eventsEnabled": true,
+  "eventsExpiration": 604800,
+  "eventsListeners": ["jboss-logging"],
+  "enabledEventTypes": [
+    "LOGIN", "LOGIN_ERROR",
+    "REFRESH_TOKEN", "REFRESH_TOKEN_ERROR",
+    "LOGOUT", "LOGOUT_ERROR",
+    "CODE_TO_TOKEN", "CODE_TO_TOKEN_ERROR",
+    "CLIENT_LOGIN", "CLIENT_LOGIN_ERROR"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "attributes": {
+    "adminEventsExpiration": "604800"
+  },
+
+  "roles": {
+    "realm": [
+      { "name": "resident", "description": "Every hostel resident" },
+      { "name": "night-pass", "description": "May enter after curfew" },
+      { "name": "mess-committee", "description": "Runs the mess" },
+      { "name": "library-access", "description": "May use the library kiosk" },
+      {
+        "name": "default-roles-demo",
+        "description": "Given to every new user",
+        "composite": true,
+        "composites": { "realm": ["resident"] }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-demo" },
+
+  "clients": [
+    {
+      "clientId": "hostel-portal",
+      "name": "Hostel portal",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:3000/*"],
+      "webOrigins": ["+"]
+    },
+    {
+      "clientId": "mess-app",
+      "name": "Mess app",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:3001/*"],
+      "webOrigins": ["+"]
+    },
+    {
+      "clientId": "library-kiosk",
+      "name": "Library kiosk",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true
+    },
+    {
+      "clientId": "pipeline-extractor",
+      "name": "Data pipeline (read-only events extractor)",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PIPELINE_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "defaultClientScopes": ["basic", "roles", "profile", "email", "web-origins", "acr", "kc-admin-api"]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "service-account-pipeline-extractor",
+      "enabled": true,
+      "serviceAccountClientId": "pipeline-extractor",
+      "clientRoles": { "realm-management": ["view-events", "view-users"] }
+    },
+    {
+      "username": "warden-a",
+      "firstName": "Warden",
+      "lastName": "Alpha",
+      "email": "warden-a@hostel.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${SIM_STAFF_PASSWORD}", "temporary": false }],
+      "clientRoles": { "realm-management": ["manage-users", "view-users", "query-users", "view-realm"] }
+    },
+    {
+      "username": "warden-b",
+      "firstName": "Warden",
+      "lastName": "Bravo",
+      "email": "warden-b@hostel.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${SIM_STAFF_PASSWORD}", "temporary": false }],
+      "clientRoles": { "realm-management": ["manage-users", "view-users", "query-users", "view-realm"] }
+    },
+    {
+      "username": "night-supervisor",
+      "firstName": "Night",
+      "lastName": "Supervisor",
+      "email": "night-supervisor@hostel.example",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${SIM_STAFF_PASSWORD}", "temporary": false }],
+      "clientRoles": { "realm-management": ["manage-users", "view-users", "query-users", "view-realm"] }
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+# One command for the whole local stack:  docker compose up -d
+# Secrets come from .env (copy .env.example). ${VAR:?msg} makes Compose stop
+# with a clear message if a secret is missing, instead of starting a service
+# with an empty password.
+#
+# M1: Keycloak + its database + the traffic simulator.
+# Airflow, the warehouse and Grafana are added in later milestones.
+
+name: auth-events-pipeline
+
+services:
+  keycloak-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/...,
+      # so the volume is mounted one level up.
+      - keycloak-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  keycloak:
+    image: keycloak/keycloak:26.8.3
+    # start-dev: plain HTTP and no clustering, fine for a local demo only.
+    # --import-realm loads deploy/keycloak/*.json on first start (skipped if
+    # the realm already exists, so restarts keep the generated events).
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: keycloak-db
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set KEYCLOAK_DB_PASSWORD in .env}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:?set KC_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+      # One stable public URL. Tokens carry it as issuer and, for the Admin API,
+      # as audience; without a fixed hostname a token fetched via localhost
+      # and one fetched via keycloak:8080 would differ.
+      KC_HOSTNAME: http://localhost:8080
+      # Trust X-Forwarded-For so the simulator can give each fake user its own
+      # documentation-range IP address (RFC 5737). Only safe because nothing
+      # outside this Compose network can reach Keycloak except via localhost.
+      KC_PROXY_HEADERS: xforwarded
+      # Read by the realm import file through ${...} placeholders, so no
+      # secret is written in the committed JSON.
+      PIPELINE_CLIENT_SECRET: ${PIPELINE_CLIENT_SECRET:?set PIPELINE_CLIENT_SECRET in .env}
+      SIM_STAFF_PASSWORD: ${SIM_STAFF_PASSWORD:?set SIM_STAFF_PASSWORD in .env}
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "8080:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl, so speak HTTP over bash's /dev/tcp to the
+      # management port (9000) and look for "UP" in /health/ready.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  simulator:
+    build:
+      context: .
+      dockerfile: deploy/simulator/Dockerfile
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-demo}
+      SIM_STAFF_PASSWORD: ${SIM_STAFF_PASSWORD:?set SIM_STAFF_PASSWORD in .env}
+      SIM_USER_PASSWORD: ${SIM_USER_PASSWORD:?set SIM_USER_PASSWORD in .env}
+      SIM_RESIDENTS: ${SIM_RESIDENTS:-60}
+      SIM_SEED: ${SIM_SEED:-42}
+      SIM_VISITS_PER_MINUTE: ${SIM_VISITS_PER_MINUTE:-20}
+    # Default: create the fake residents, then generate normal traffic forever.
+    # Scenarios run on demand, e.g.:
+    #   docker compose run --rm simulator run --mode brute-force
+    command: ["forever"]
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  keycloak-db-data:
