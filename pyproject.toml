@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auth-events-pipeline"
+version = "0.1.0"
+description = "Batch pipeline that turns Keycloak auth events into clean, idempotently loaded tables."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Abhinav Tiwari" }]
+# Runtime libraries are added in the milestone that first needs them
+# (requests/pandas/psycopg in M2-M4, google-cloud-bigquery in M6).
+# Airflow is deliberately NOT a dependency: it is installed only in the
+# Airflow image, so pipeline/ stays testable without it (ADR 0001).
+dependencies = []
+
+[project.optional-dependencies]
+# Exact pins so CI and every laptop run the same tool versions.
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["pipeline*", "simulator*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs the running Docker stack (docker compose up)"]
+# Unit tests only by default; run integration tests with: pytest -m integration
+addopts = "-m 'not integration' --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# E/W: style errors, F: real bugs (unused names, undefined names),
+# I: import order, B: common bug patterns, UP: modern syntax, SIM: simplifications.
+select = ["E", "W", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+strict = true
+packages = ["pipeline", "simulator"]
