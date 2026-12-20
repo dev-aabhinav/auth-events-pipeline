@@ -40,6 +40,9 @@ class Settings:
     extract_overlap_minutes: int = 10
     extract_page_size: int = 100
     http_timeout_seconds: int = 10
+    http_max_attempts: int = 4
+    # How far back the very first run reads when no watermark exists yet.
+    extract_initial_lookback_hours: int = 24
     bigquery_project: str = ""
     bigquery_dataset: str = "auth_events"
     google_application_credentials: str = ""
@@ -103,6 +106,8 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         extract_overlap_minutes=_int(env, "EXTRACT_OVERLAP_MINUTES", 10, minimum=0),
         extract_page_size=_int(env, "EXTRACT_PAGE_SIZE", 100, minimum=1),
         http_timeout_seconds=_int(env, "HTTP_TIMEOUT_SECONDS", 10, minimum=1),
+        http_max_attempts=_int(env, "HTTP_MAX_ATTEMPTS", 4, minimum=1),
+        extract_initial_lookback_hours=_int(env, "EXTRACT_INITIAL_LOOKBACK_HOURS", 24, minimum=1),
         bigquery_project=env.get("BIGQUERY_PROJECT", "").strip(),
         bigquery_dataset=env.get("BIGQUERY_DATASET", "auth_events"),
         google_application_credentials=env.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip(),

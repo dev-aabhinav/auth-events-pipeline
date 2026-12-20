@@ -11,10 +11,14 @@ license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Abhinav Tiwari" }]
 # Runtime libraries are added in the milestone that first needs them
-# (requests/pandas/psycopg in M2-M4, google-cloud-bigquery in M6).
+# (pandas in M3, google-cloud-bigquery in M6). Ranges, not pins: the Airflow
+# image must be able to satisfy them alongside Airflow's own constraints.
 # Airflow is deliberately NOT a dependency: it is installed only in the
 # Airflow image, so pipeline/ stays testable without it (ADR 0001).
-dependencies = []
+dependencies = [
+    "requests>=2.32,<3",       # HTTP client for the Keycloak Admin API
+    "psycopg[binary]>=3.2,<4", # PostgreSQL driver (version 3 of psycopg)
+]
 
 [project.optional-dependencies]
 # Exact pins so CI and every laptop run the same tool versions.
@@ -22,6 +26,7 @@ dev = [
     "pytest==9.2.0",
     "ruff==0.17.8",
     "mypy==2.5.0",
+    "types-requests==2.33.0.20261030",
 ]
 
 [tool.setuptools.packages.find]

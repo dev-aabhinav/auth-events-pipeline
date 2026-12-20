@@ -19,6 +19,8 @@ def test_defaults_are_used_when_only_secrets_are_given() -> None:
     assert s.warehouse_port == 5432
     assert s.extract_overlap_minutes == 10
     assert s.extract_page_size == 100
+    assert s.http_max_attempts == 4
+    assert s.extract_initial_lookback_hours == 24
     assert s.bigquery_enabled is False
 
 
@@ -56,6 +58,7 @@ def test_overrides_are_read_and_trailing_slash_is_removed() -> None:
         ("EXTRACT_PAGE_SIZE", "ten", "must be an integer"),
         ("EXTRACT_PAGE_SIZE", "0", "must be >= 1"),
         ("EXTRACT_OVERLAP_MINUTES", "-5", "must be >= 0"),
+        ("HTTP_MAX_ATTEMPTS", "0", "must be >= 1"),
     ],
 )
 def test_invalid_integers_are_rejected(name: str, value: str, expected: str) -> None:
