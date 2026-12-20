@@ -1,0 +1,12 @@
+{"applied": ["001_state_and_raw_landing.sql"]}
+{"run_id": "m2-check-1", "stream": "user", "window": {"start": "2026-12-19 17:50:00+00:00", "end": "2026-12-20 18:00:00+00:00"}, "watermark_before": null, "pages": 27, "events": 1396, "seconds": 0.22}
+{"run_id": "m2-check-1", "stream": "admin", "window": {"start": "2026-12-19 17:50:00+00:00", "end": "2026-12-20 18:00:00+00:00"}, "watermark_before": null, "pages": 1, "events": 86, "seconds": 0.018}
+{"applied": []}
+{"run_id": "m2-check-1", "stream": "user", "window": {"start": "2026-12-19 17:50:00+00:00", "end": "2026-12-20 18:00:00+00:00"}, "watermark_before": null, "pages": 27, "events": 1396, "seconds": 0.204}
+{"run_id": "m2-check-1", "stream": "admin", "window": {"start": "2026-12-19 17:50:00+00:00", "end": "2026-12-20 18:00:00+00:00"}, "watermark_before": null, "pages": 1, "events": 86, "seconds": 0.018}
+   run_id   | stream | pages | rows_incl_tie_overlap 
+------------+--------+-------+-----------------------
+ m2-check-1 | admin  |     1 |                    86
+ m2-check-1 | user   |    27 |                  1409
+(2 rows)
+

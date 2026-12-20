@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **design draft, updated in M1** (source and simulator built, events API verified). Each section is updated in the milestone that
+Status: **design draft, updated in M2** (source, simulator and extract built; events API verified). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -98,11 +98,36 @@ flowchart TD
     T --> C[cursor = t + 1] --> R
 ```
 
-### Watermark meaning (draft, final in the M2 ADR)
+### Watermark and extract window (built in M2, ADR 0018)
 The watermark is the end of the last window whose events were fully loaded.
-It moves forward only in the same database transaction that loads the rows,
-and only forward (`GREATEST(old, new)`), so a backfill of an old window can
-never move it backwards.
+It moves forward only in the same database transaction that loads the rows
+(M4), and only forward (`GREATEST(old, new)`), so a backfill of an old window
+can never move it backwards. A run owning `[interval_start, interval_end)` reads
+`[min(watermark, interval_start) - overlap, interval_end)`:
+
+| Situation | Watermark | Interval | Window read |
+|---|---|---|---|
+| Normal run | 10:30 | [10:30, 10:45) | [10:20, 10:45) |
+| Two earlier runs failed | 10:00 | [10:30, 10:45) | [09:50, 10:45): the gap refills itself |
+| Backfill of an old interval | ignored | [Dec 18 09:00, 09:15) | [08:50, 09:15) |
+| Very first run | none | [10:30, 10:45) | [10:45 - 24 h - 10 min, 10:45) |
+
+### Extract code map (M2)
+```mermaid
+flowchart LR
+    CLI["python -m pipeline extract<br/>(Airflow task in M5)"] --> RE[run_extract.py]
+    RE --> ST[state.py<br/>get_watermark]
+    RE --> WI[window.py<br/>compute_window]
+    RE --> EX[extract.py<br/>fetch_window: time paging + ties]
+    EX --> KC[keycloak_client.py<br/>token cache, retries, timeouts]
+    RE --> RL[raw_landing.py<br/>land_pages, one transaction per stream]
+    EX --> KE[keys.py<br/>event_key for dedupe]
+```
+The Admin API client retries network errors, timeouts, 429 and 5xx up to
+`HTTP_MAX_ATTEMPTS` (default 4) with exponential backoff and jitter (honouring
+`Retry-After`), renews the token once on a 401, and fails immediately on other
+4xx. Every response is checked: rows inside the requested range, ascending
+order, a JSON list; anything else stops the run (`ExtractError`).
 
 ## 3b. Source and simulator (built in M1)
 
@@ -146,8 +171,9 @@ sequenceDiagram
     loop pages by time until a short page
         EX->>KC: GET events dateFrom=cursor (starts 10:20, overlap 10 min), max=100
         KC-->>EX: page of events (JSON)
-        EX->>WH: insert raw response into raw_events
+        EX->>KC: if the page was full: GET all events in its last millisecond
     end
+    EX->>WH: insert every response into raw_events (one transaction)
     EX->>WH: transform + validate (bad rows -> quarantine)
     EX->>WH: BEGIN, stage, INSERT fact ON CONFLICT DO NOTHING,<br/>set watermark = 10:45, COMMIT
     EX->>WH: insert pipeline_runs row (counts, durations, status)
@@ -203,19 +229,23 @@ sequenceDiagram
 Keycloak only keeps events until its configured expiry, so a backfill cannot go
 further back than that; beyond it, replay from `raw_events`.
 
-## 6. Data model (draft)
+## 6. Data model (draft; built tables are in DATA_MODEL.md)
 
 ```mermaid
 erDiagram
     raw_events {
         bigint raw_id PK
         text run_id
-        text stream "user | admin"
+        text stream "user or admin"
         timestamptz window_start
         timestamptz window_end
+        text page_kind "page or tie"
         int page_number
+        jsonb request_params
+        int event_count
         jsonb payload "API response, unchanged"
         timestamptz fetched_at
+        timestamptz landed_at
     }
     fact_auth_events {
         date event_date PK "partition key"
@@ -245,6 +275,7 @@ erDiagram
         text stream PK
         timestamptz watermark
         timestamptz updated_at
+        text updated_by_run
     }
     pipeline_runs {
         text run_id PK
@@ -274,7 +305,5 @@ each milestone builds them.
 ## 7. Planned decisions (ADR written when verified)
 | Topic | Milestone |
 |---|---|
-| Event key: Keycloak ID vs deterministic hash, collision risk | M2 |
-| Raw landing in a table vs files | M2 |
 | IP privacy: HMAC hash vs truncation, retention | M3 |
 | Upsert policy: `DO NOTHING` vs `DO UPDATE` | M4 |

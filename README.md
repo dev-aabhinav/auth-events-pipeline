@@ -11,8 +11,9 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M1, Keycloak and the event simulator run.** The pipeline itself
-> (extract, transform, load, Airflow) is not built yet. See the roadmap below.
+> Status: **M2, extract works.** Events are read incrementally from Keycloak
+> and landed raw in PostgreSQL. Transform, validation, loading and Airflow are
+> not built yet. See the roadmap below.
 
 ## What it will do
 - Extract user and admin events from Keycloak's Admin REST API every 15
@@ -42,8 +43,9 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions:
 [docs/adr/](docs/adr/README.md).
 
 ## Quick start
-Requires Docker with Compose. What runs today: Keycloak, its database and the
-traffic simulator. The rest is added milestone by milestone.
+Requires Docker with Compose. What runs today: Keycloak, its database, the
+traffic simulator and the warehouse database; the extract step runs from the
+command line. The rest is added milestone by milestone.
 
 ```bash
 cp .env.example .env        # then replace every CHANGE_ME with a random value
@@ -58,6 +60,15 @@ Run a scenario on demand:
 docker compose run --rm simulator run --mode brute-force --minutes 1
 ```
 Other modes: `normal`, `spike`, `quiet`, `admin`.
+
+Extract the last full 15-minute interval into the raw landing table (from the
+host; Airflow will run this from M5):
+```bash
+set -a; . ./.env; set +a
+export KEYCLOAK_URL=http://localhost:8080 WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433
+python -m pipeline migrate
+python -m pipeline extract
+```
 
 Development checks:
 ```bash
@@ -76,7 +87,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 |---|---|---|
 | M0 | Repo setup, ADRs, CI, first architecture | done |
 | M1 | Keycloak + simulator in Docker Compose | done |
-| M2 | Extract: API client, watermark, overlap, raw landing | not started |
+| M2 | Extract: API client, watermark, overlap, raw landing | done |
 | M3 | Transform and validate, quarantine | not started |
 | M4 | PostgreSQL load, crash-injection tests | not started |
 | M5 | Airflow DAG 1, backfill, DAG import test | not started |
@@ -91,12 +102,13 @@ Not measured yet. Every number here will come from a dated run recorded in
 | `pipeline/` | Pipeline logic as a plain Python package (no Airflow imports) |
 | `dags/` | Thin Airflow DAG files |
 | `simulator/` | Synthetic traffic generator (standard library only) |
-| `sql/` | DDL and summary SQL |
-| `tests/` | `unit/` (no network) and `integration/` (Docker stack) |
+| `sql/` | Numbered PostgreSQL migrations (and, later, summary SQL) |
+| `scripts/` | Developer tools (recording API fixtures) |
+| `tests/` | `unit/` (no network, recorded Keycloak fixtures) and `integration/` (Docker stack) |
 | `bench/` | Measurement scripts and dated raw results |
 | `deploy/` | Keycloak realm import, Dockerfiles, service configuration |
 | `docker-compose.yml` | The whole local stack |
-| `docs/` | Architecture, ADRs and (later) data model, quality, idempotency, runbook |
+| `docs/` | Architecture, data model, ADRs; later quality, idempotency, runbook |
 
 ## License
 MIT, see [LICENSE](LICENSE).

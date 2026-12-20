@@ -22,7 +22,9 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0014](0014-configuration-and-secrets.md) | Config from env vars / Airflow connections, no secrets in git | Accepted |
 | [0015](0015-keycloak-events-api-behaviour.md) | Keycloak events API behaviour; page by time, not offset | Accepted (verified) |
 | [0016](0016-event-simulator-design.md) | Event simulator: real endpoints, synthetic identities, seeded plans | Accepted |
+| [0017](0017-event-key.md) | Event key: `<stream>:<keycloak id>`, hash fallback | Accepted |
+| [0018](0018-watermark-and-extract-window.md) | Watermark = end of last loaded window; overlap; extract window | Accepted |
+| [0019](0019-raw-landing-table.md) | Raw landing: one row per API response in PostgreSQL | Accepted |
 
 Planned, written in the milestone where they can be verified:
-event key (M2), raw landing (M2),
 IP privacy (M3), upsert policy `DO NOTHING` vs `DO UPDATE` (M4).
