@@ -1,0 +1,16 @@
+$ python -m pipeline migrate
+{"applied": ["002_quarantine.sql"]}
+$ python -m pipeline extract --run-id m3-check-1
+{"run_id": "m3-check-1", "stream": "user", "window": {"start": "2026-12-20 07:35:00+00:00", "end": "2026-12-21 07:45:00+00:00"}, "watermark_before": null, "pages": 19, "events": 976, "seconds": 0.143}
+{"run_id": "m3-check-1", "stream": "admin", "window": {"start": "2026-12-20 07:35:00+00:00", "end": "2026-12-21 07:45:00+00:00"}, "watermark_before": null, "pages": 1, "events": 8, "seconds": 0.012}
+$ python -m pipeline transform --run-id m3-check-1 --sample 2
+{"run_id": "m3-check-1", "stream": "user", "events": 976, "valid": 976, "quarantined": 0, "rule_counts": {}, "seconds": 0.058}
+{"run_id": "m3-check-1", "stream": "admin", "events": 8, "valid": 8, "quarantined": 0, "rule_counts": {}, "seconds": 0.021}
+{"sample_row": {"event_key": "user:b29dc354-b864-4320-9b1c-68953ba91646", "stream": "user", "event_id": "b29dc354-b864-4320-9b1c-68953ba91646", "event_time": "2026-12-20 18:05:02.553000+00:00", "event_date": "2026-12-20", "realm": "demo", "realm_id": "2e4c9410-e362-48d4-82d4-261c8097c828", "event_type": "CLIENT_LOGIN", "category": "success", "client_id": "pipeline-extractor", "user_id": "96aad65c-031f-4b19-ac39-d5307f1b11ed", "username": null, "username_attempt_hash": null, "session_id": null, "ip_hash": "a3481f4e1609b36788531aabe3ba8774", "error": null, "details": {"grant_type": "client_credentials", "client_auth_method": "client-secret", "scope": "profile kc-admin-api email"}, "run_id": "m3-check-1"}}
+{"sample_row": {"event_key": "user:6573460e-7720-466c-a4b6-dc380699f63b", "stream": "user", "event_id": "6573460e-7720-466c-a4b6-dc380699f63b", "event_time": "2026-12-20 18:05:10.383000+00:00", "event_date": "2026-12-20", "realm": "demo", "realm_id": "2e4c9410-e362-48d4-82d4-261c8097c828", "event_type": "LOGIN", "category": "success", "client_id": "admin-cli", "user_id": "7f945b21-42dc-4f7e-84ce-2ad16a0ff483", "username": "warden-a", "username_attempt_hash": null, "session_id": "OZTOByQ6E_lx1e6dIyawQ3Kf", "ip_hash": "0d97bc86e3e60c33f6ab2d9dc26baf8b", "error": null, "details": {"auth_method": "openid-connect", "grant_type": "password", "client_auth_method": "client-secret", "scope": "profile kc-admin-api email"}, "run_id": "m3-check-1"}}
+$ python -m pipeline transform --run-id m3-check-1   (rerun)
+{"run_id": "m3-check-1", "stream": "user", "events": 976, "valid": 976, "quarantined": 0, "rule_counts": {}, "seconds": 0.055}
+{"run_id": "m3-check-1", "stream": "admin", "events": 8, "valid": 8, "quarantined": 0, "rule_counts": {}, "seconds": 0.018}
+$ python -m pipeline transform --run-id m2-check-1   (replay of the M2 run from raw)
+{"run_id": "m2-check-1", "stream": "user", "events": 1396, "valid": 1396, "quarantined": 0, "rule_counts": {}, "seconds": 0.067}
+{"run_id": "m2-check-1", "stream": "admin", "events": 86, "valid": 86, "quarantined": 0, "rule_counts": {}, "seconds": 0.017}

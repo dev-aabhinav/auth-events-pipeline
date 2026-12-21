@@ -7,6 +7,7 @@ found, the photocopies are still there.
 
 from __future__ import annotations
 
+from datetime import UTC
 from typing import Any
 
 import psycopg
@@ -64,3 +65,15 @@ def read_pages(conn: psycopg.Connection[Any], run_id: str, stream: Stream) -> li
     ).fetchall()
     return [Page(stream, kind, number, params, payload, fetched_at)
             for kind, number, params, payload, fetched_at in rows]  # fmt: skip
+
+
+def read_window(conn: psycopg.Connection[Any], run_id: str, stream: Stream) -> ExtractWindow | None:
+    """The extract window a run used for a stream, or None if it landed nothing."""
+    row = conn.execute(
+        "SELECT window_start, window_end FROM raw_events WHERE run_id = %s AND stream = %s LIMIT 1",
+        (run_id, stream),
+    ).fetchone()
+    if row is None:
+        return None
+    # timestamptz comes back in the session's time zone; the pipeline works in UTC.
+    return ExtractWindow(row[0].astimezone(UTC), row[1].astimezone(UTC))
