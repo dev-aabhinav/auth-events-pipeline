@@ -65,9 +65,19 @@ Keys and indexes: `UNIQUE (run_id, stream, event_key)` (a rerun replaces the
 run's rows); index `(quarantined_at)` for triage and retention; GIN index on
 `rule_ids` for "all rows that failed rule X". Retention: 30 days, like raw.
 
-## Transform output (M3; becomes `fact_auth_events` in M4)
-One row per valid event, both streams in one shape (`pipeline/transform.py`,
-`FACT_COLUMNS`). The table, its partitioning and keys are created in M4.
+## `fact_auth_events` (migration 003)
+One row per valid event, both streams in one shape. The transform produces
+these columns (`pipeline/transform.py`, `FACT_COLUMNS`); the load upserts them
+(ADR 0022). Range-partitioned by `event_date`, one partition per UTC day named
+`fact_auth_events_pYYYYMMDD`, created by the load before inserting
+(`pipeline/partitions.py`), plus `fact_auth_events_default` as a safety net
+that should stay empty.
+
+Keys and checks: `PRIMARY KEY (event_date, event_key)` (the partition column
+must be part of it); `CHECK (event_date = UTC date of event_time)`; CHECKs on
+`stream` and `category`. Indexes (created on every partition): `event_time`;
+`(event_date, category, event_type)`; `(ip_hash, event_time)`;
+`(user_id, event_time)`.
 
 | Column | Type (pandas) | Meaning |
 |---|---|---|
@@ -88,7 +98,10 @@ One row per valid event, both streams in one shape (`pipeline/transform.py`,
 | `ip_hash` | string | HMAC-SHA256 of the canonical IP, 32 hex chars (ADR 0020) |
 | `error` | string, nullable | Keycloak error code, e.g. `invalid_user_credentials` |
 | `details` | JSON object | User: `auth_method`, `grant_type`, `client_auth_method`, `scope`. Admin: `operation`, `resource_type`, `resource_path`, `target_user_id`, `action`, and `enabled` / `roles` when relevant |
-| `run_id` | string | Run that produced the row |
+| `run_id` | string | Run that inserted the row or last changed its content |
+
+Database-only columns: `loaded_at` (first insert) and `updated_at` (last real
+change); an identical re-read changes neither.
 
 Admin `details.action` values: `create_user`, `update_user`, `delete_user`,
 `disable_user`, `enable_user`, `grant_realm_roles`, `revoke_realm_roles`,
@@ -99,3 +112,23 @@ Admin `details.action` values: `create_user`, `update_user`, `delete_user`,
 `<stream>:<keycloak id>`, or `<stream>:sha256:<hex>` if an event has no id
 (ADR 0017). Used to de-duplicate pages within a run and, from M4, as the
 conflict key of the fact table.
+
+## `pipeline_runs` (migration 003)
+One row per run id; an Airflow retry of the same run updates it
+(`pipeline/runs.py`). Written outside the load's transaction, so a failed
+run's status and error survive the rollback.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `run_id` | text, PK | Airflow run id or `manual__...` |
+| `status` | text | `running`, `success` or `failed` (CHECK) |
+| `backfill` | boolean | Run ignored the watermark |
+| `interval_start`, `interval_end` | timestamptz | The interval the run owns |
+| `attempt` | integer ≥ 1 | 1, then +1 for every retry of the same run id |
+| `started_at`, `finished_at` | timestamptz | Latest attempt |
+| `events_extracted` | integer | Unique events read from Keycloak |
+| `rows_inserted` / `rows_updated` / `rows_unchanged` | integer | Upsert outcome (ADR 0022); "unchanged" = overlap re-reads |
+| `rows_quarantined` | integer | Events that failed validation |
+| `watermarks` | jsonb | Per stream, after the run |
+| `step_seconds` | jsonb | `{"extract": .., "transform": .., "load": ..}` (single-run timings, not benchmarks) |
+| `error` | text | `ExceptionType: message` of a failed attempt |

@@ -27,6 +27,7 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0019](0019-raw-landing-table.md) | Raw landing: one row per API response in PostgreSQL | Accepted |
 | [0020](0020-privacy-ip-and-username-pseudonymisation.md) | Keyed-hash IPs and unmatched usernames; minimised details; 30-day raw retention | Accepted |
 | [0021](0021-validation-rules-and-realm-check.md) | Validation rule set; realm check without view-realm; unknown users allowed | Accepted (refines 0006) |
+| [0022](0022-upsert-policy.md) | Upsert: `ON CONFLICT DO UPDATE ... WHERE content IS DISTINCT FROM` | Accepted |
+| [0023](0023-transactions-and-crash-safety.md) | Autocommit connections, explicit transaction blocks, one transaction per load | Accepted |
 
-Planned, written in the milestone where they can be verified:
-upsert policy `DO NOTHING` vs `DO UPDATE` (M4).
+Planned, written in the milestone where they can be verified: none open.

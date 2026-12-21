@@ -60,3 +60,10 @@ run starts from the earlier of the bookmark and its own interval, minus a
 are caught. The bookmark only moves forward, in the same transaction as the
 load, so a crash can never move it past unloaded data, and a backfill can never
 move it back."
+
+## Note added 2026-12-21 (M4)
+The "one transaction per stream" for raw pages only became true in M4: psycopg
+connections were not autocommit, so those blocks were savepoints inside one
+implicit transaction. Fixed by autocommit connections (ADR 0023), with a
+regression test. The watermark is now moved by the load, in the same
+transaction as the fact rows.

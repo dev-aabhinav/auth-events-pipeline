@@ -11,11 +11,12 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M3, transform and validation work.** Events are read incrementally
-> from Keycloak, landed raw in PostgreSQL, transformed into flat rows with
-> hashed IPs, and validated (failing events go to a quarantine table with
-> their reasons). Loading into the fact table and Airflow are not built yet.
-> See the roadmap below.
+> Status: **M4, the pipeline loads end to end from the command line.** Events
+> are read incrementally from Keycloak, landed raw, transformed (hashed IPs),
+> validated (failures quarantined with reasons) and upserted into a
+> day-partitioned PostgreSQL table, with the watermark moved in the same
+> transaction. Crash safety is tested by fault injection and killing the
+> process mid-load. Airflow scheduling is not built yet. See the roadmap.
 
 ## What it will do
 - Extract user and admin events from Keycloak's Admin REST API every 15
@@ -47,7 +48,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions:
 ## Quick start
 Requires Docker with Compose. What runs today: Keycloak, its database, the
 traffic simulator and the warehouse database; the extract and transform steps
-run from the command line. The rest is added milestone by milestone.
+run from the command line (`python -m pipeline run`). The rest is added milestone by milestone.
 
 ```bash
 cp .env.example .env        # then replace every CHANGE_ME with a random value
@@ -69,9 +70,11 @@ host; Airflow will run this from M5):
 set -a; . ./.env; set +a
 export KEYCLOAK_URL=http://localhost:8080 WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433
 python -m pipeline migrate
-python -m pipeline extract --run-id try-1
-python -m pipeline transform --run-id try-1 --sample 2   # validate, quarantine, show 2 clean rows
+python -m pipeline run --run-id try-1        # extract → transform → validate → load
+python -m pipeline load --run-id try-1       # load the same run again: 0 inserted, all unchanged
 ```
+Step by step instead: `extract --run-id ID`, `transform --run-id ID --sample 2`,
+`load --run-id ID`. Each run is recorded in the `pipeline_runs` table.
 
 Development checks:
 ```bash
@@ -92,7 +95,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 | M1 | Keycloak + simulator in Docker Compose | done |
 | M2 | Extract: API client, watermark, overlap, raw landing | done |
 | M3 | Transform and validate, quarantine | done |
-| M4 | PostgreSQL load, crash-injection tests | not started |
+| M4 | PostgreSQL load, crash-injection tests | done |
 | M5 | Airflow DAG 1, backfill, DAG import test | not started |
 | M6 | BigQuery load (optional) | not started |
 | M7 | Daily summaries and dashboard | not started |
@@ -111,7 +114,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 | `bench/` | Measurement scripts and dated raw results |
 | `deploy/` | Keycloak realm import, Dockerfiles, service configuration |
 | `docker-compose.yml` | The whole local stack |
-| `docs/` | Architecture, data model, data quality, ADRs; later idempotency, runbook |
+| `docs/` | Architecture, data model, data quality, idempotency and late data, ADRs; later runbook |
 
 ## License
 MIT, see [LICENSE](LICENSE).

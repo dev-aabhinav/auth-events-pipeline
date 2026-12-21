@@ -147,6 +147,22 @@ quarantine: the transform replaces them with keyed hashes, and typed
 usernames are kept (hashed) only when Keycloak matched no user. Rules and
 reasons: `DATA_QUALITY.md`.
 
+### Load code map (M4, ADR 0022, ADR 0023)
+```mermaid
+flowchart LR
+    CLI["python -m pipeline run / load<br/>(Airflow tasks in M5)"] --> RP[run_pipeline.py]
+    RP --> RU[runs.py<br/>start / finish / fail<br/>own commits]
+    RP --> RE[run_extract]
+    RP --> RT[run_transform]
+    RP --> CL["load.commit_load<br/>ONE transaction"]
+    CL --> PA[partitions.py<br/>ensure day partitions]
+    CL --> LR["load_rows<br/>COPY → temp staging →<br/>upsert IS DISTINCT FROM"]
+    CL --> WM[state.advance_watermark<br/>GREATEST]
+```
+Connections are autocommit; every atomic unit is an explicit transaction
+block. Crash tests inject failures at each step and kill the process
+mid-load. Guarantees and failure scenarios: `IDEMPOTENCY_AND_LATE_DATA.md`.
+
 ## 3b. Source and simulator (built in M1)
 
 ```mermaid
@@ -327,8 +343,7 @@ each milestone builds them.
 - BigQuery: partitioned by `event_date`, clustered by `realm, event_type`.
 
 ## 7. Planned decisions (ADR written when verified)
-IP privacy was decided in M3 (ADR 0020).
+IP privacy was decided in M3 (ADR 0020); the upsert policy in M4 (ADR 0022).
 
 | Topic | Milestone |
 |---|---|
-| Upsert policy: `DO NOTHING` vs `DO UPDATE` | M4 |

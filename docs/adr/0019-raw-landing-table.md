@@ -48,3 +48,10 @@ Keycloak deletes events after seven days."
 ADR 0020 sets the raw retention to 30 days (daily delete from M5); IPs are
 hashed in the transform, so they never leave the raw layer and the
 quarantine table.
+
+## Note added 2026-12-21 (M4)
+The "one transaction per stream" for raw pages only became true in M4: psycopg
+connections were not autocommit, so those blocks were savepoints inside one
+implicit transaction. Fixed by autocommit connections (ADR 0023), with a
+regression test. The watermark is now moved by the load, in the same
+transaction as the fact rows.
