@@ -1,0 +1,57 @@
+$ python -m pipeline migrate
+{"applied": ["003_fact_and_runs.sql"]}
+$ python -m pipeline run --run-id m4-check-1
+{"run_id": "m4-check-1", "attempt": 1, "events_extracted": 1888, "rows_inserted": 1888, "rows_updated": 0, "rows_unchanged": 0, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-21T09:30:00+00:00", "user": "2026-12-21T09:30:00+00:00"}, "step_seconds": {"extract": 0.249, "transform": 0.088, "load": 0.081}}
+$ python -m pipeline load --run-id m4-check-1   (same run loaded again)
+{"run_id": "m4-check-1", "counts": {"staged": 1888, "inserted": 0, "updated": 0, "unchanged": 1888}, "quarantined": 0, "watermarks": {"admin": "2026-12-21T09:30:00+00:00", "user": "2026-12-21T09:30:00+00:00"}}
+$ python -m pipeline load --run-id m2-check-1   (replay of an older run from raw)
+{"run_id": "m2-check-1", "counts": {"staged": 1482, "inserted": 1482, "updated": 0, "unchanged": 0}, "quarantined": 0, "watermarks": {"admin": "2026-12-21T09:30:00+00:00", "user": "2026-12-21T09:30:00+00:00"}}
+$ python -m pipeline load --run-id m3-check-1   (replay of an older run from raw)
+{"run_id": "m3-check-1", "counts": {"staged": 984, "inserted": 0, "updated": 0, "unchanged": 984}, "quarantined": 0, "watermarks": {"admin": "2026-12-21T09:30:00+00:00", "user": "2026-12-21T09:30:00+00:00"}}
+$ python -m pipeline run --run-id m4-check-2   (next scheduled-style run, reads from the watermark)
+{"run_id": "m4-check-2", "attempt": 1, "events_extracted": 0, "rows_inserted": 0, "rows_updated": 0, "rows_unchanged": 0, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-21T09:30:00+00:00", "user": "2026-12-21T09:30:00+00:00"}, "step_seconds": {"extract": 0.033, "transform": 0.059, "load": 0.01}}
+$ psql: partitions, rows per partition, default partition, watermarks, runs
+         partition          | count 
+----------------------------+-------
+ fact_auth_events_p20261220 |   984
+ fact_auth_events_p20261221 |   904
+ fact_auth_events_p20261219 |  1482
+(3 rows)
+
+ total_rows | distinct_keys 
+------------+---------------
+       3370 |          3370
+(1 row)
+
+ stream |       watermark        | updated_by_run 
+--------+------------------------+----------------
+ admin  | 2026-12-21 09:30:00+00 | m4-check-2
+ user   | 2026-12-21 09:30:00+00 | m4-check-2
+(2 rows)
+
+   run_id   | status  | attempt | events_extracted | rows_inserted | rows_updated | rows_unchanged | rows_quarantined 
+------------+---------+---------+------------------+---------------+--------------+----------------+------------------
+ m4-check-1 | success |       1 |             1888 |          1888 |            0 |              0 |                0
+ m4-check-2 | success |       1 |                0 |             0 |            0 |              0 |                0
+(2 rows)
+
+
+# Two short consecutive intervals, after the simulator was back up, to show the overlap re-read:
+$ python -m pipeline run --run-id m4-check-3 --start 2026-12-21T09:36:00Z --end 2026-12-21T09:41:00Z
+{"run_id": "m4-check-3", "attempt": 1, "events_extracted": 337, "rows_inserted": 337, "rows_updated": 0, "rows_unchanged": 0, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-21T09:41:00+00:00", "user": "2026-12-21T09:41:00+00:00"}, "step_seconds": {"extract": 0.065, "transform": 0.04, "load": 0.021}}
+$ python -m pipeline run --run-id m4-check-4 --start 2026-12-21T09:41:00Z --end 2026-12-21T09:46:00Z
+{"run_id": "m4-check-4", "attempt": 1, "events_extracted": 600, "rows_inserted": 263, "rows_updated": 0, "rows_unchanged": 337, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-21T09:46:00+00:00", "user": "2026-12-21T09:46:00+00:00"}, "step_seconds": {"extract": 0.072, "transform": 0.046, "load": 0.026}}
+$ psql: totals and runs
+ total_rows | distinct_keys | default_partition_rows 
+------------+---------------+------------------------
+       3970 |          3970 |                      0
+(1 row)
+
+   run_id   | status  | events_extracted | rows_inserted | rows_updated | rows_unchanged | rows_quarantined |      user_watermark       
+------------+---------+------------------+---------------+--------------+----------------+------------------+---------------------------
+ m4-check-1 | success |             1888 |          1888 |            0 |              0 |                0 | 2026-12-21T09:30:00+00:00
+ m4-check-2 | success |                0 |             0 |            0 |              0 |                0 | 2026-12-21T09:30:00+00:00
+ m4-check-3 | success |              337 |           337 |            0 |              0 |                0 | 2026-12-21T09:41:00+00:00
+ m4-check-4 | success |              600 |           263 |            0 |            337 |                0 | 2026-12-21T09:46:00+00:00
+(4 rows)
+
