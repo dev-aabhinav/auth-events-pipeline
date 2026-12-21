@@ -1,8 +1,10 @@
 """The watermark: per stream, the end of the last window that was fully loaded.
 
-These functions never commit. The caller decides the transaction, because the
-whole point (M4) is that the watermark moves in the SAME transaction as the
-rows it describes: both are saved, or neither is.
+These functions don't open or commit a transaction. Call `advance_watermark`
+inside the caller's `with conn.transaction():` block, because the whole point
+is that the watermark moves in the SAME transaction as the rows it describes:
+both are saved, or neither is (pipeline/load.py, commit_load). Connections are
+in autocommit mode (ADR 0023), so a call outside such a block commits at once.
 """
 
 from __future__ import annotations

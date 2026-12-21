@@ -7,6 +7,7 @@ order, inside its own transaction, and recorded in schema_migrations.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import psycopg
 
@@ -18,9 +19,23 @@ MIGRATION_LOCK_ID = 7_201_001
 
 
 def connect(settings: Settings) -> psycopg.Connection[tuple[object, ...]]:
-    """Open a connection. psycopg starts a transaction on the first statement;
-    nothing is saved until the caller commits."""
-    return psycopg.connect(**settings.warehouse_connect_kwargs(), connect_timeout=10)  # type: ignore[arg-type]
+    """Open a connection in autocommit mode (ADR 0023).
+
+    Every atomic unit of work is written as an explicit `with conn.transaction():`
+    block, which commits when the block ends and rolls back if it raises.
+    Autocommit matters: on a default (non-autocommit) psycopg connection, the
+    first statement silently opens a transaction, and every later
+    `conn.transaction()` block becomes only a savepoint inside it, so nothing
+    is really committed until the connection is closed. A crash after a
+    "committed" block would then lose it (found and fixed in M4; regression test
+    `test_raw_pages_of_a_finished_stream_survive_a_later_failure`).
+    """
+    options: dict[str, Any] = {
+        **settings.warehouse_connect_kwargs(),
+        "connect_timeout": 10,  # fail fast if the database is unreachable
+        "autocommit": True,
+    }
+    return psycopg.connect(**options)
 
 
 def migrate(conn: psycopg.Connection[tuple[object, ...]], sql_dir: Path = SQL_DIR) -> list[str]:
