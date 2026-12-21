@@ -32,3 +32,9 @@ the table plus one test with a deliberately bad event.
 "Validation is a filter, not just a report: every row either passes or lands in
 quarantine with an explicit reason and run ID. A simple rule table made that
 easier than bending a framework to it."
+
+## Note added 2026-12-21 (M3)
+Refined by ADR 0021: the realm check is a consistency check (the pipeline
+cannot read the realm id without `view-realm`), and an **unknown user is not
+a quarantine reason**, because deleted users and service accounts produce real
+events.

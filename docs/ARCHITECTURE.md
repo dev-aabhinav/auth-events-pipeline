@@ -129,6 +129,24 @@ The Admin API client retries network errors, timeouts, 429 and 5xx up to
 4xx. Every response is checked: rows inside the requested range, ascending
 order, a JSON list; anything else stops the run (`ExtractError`).
 
+### Transform and validation code map (M3, ADR 0020, ADR 0021)
+```mermaid
+flowchart LR
+    CLI["python -m pipeline transform<br/>(Airflow task in M5)"] --> RT[run_transform.py]
+    RT --> RL[raw_landing.py<br/>read_pages, read_window]
+    RT --> TS[transform.py<br/>stage_events: lenient]
+    TS --> VA[validate.py<br/>16 rules → valid / quarantined]
+    VA --> QU[quarantine.py<br/>replace_quarantine]
+    VA --> TF[transform.py<br/>finalise: category, username,<br/>hashed IP, minimised details]
+    TF --> PR[privacy.py<br/>HMAC-SHA256 with IP_HASH_KEY]
+    RT --> OUT[clean rows → load in M4]
+```
+The transform reads only from `raw_events`, so it can be re-run (replayed)
+for any run still in raw. Raw IPs never leave the raw layer and the
+quarantine: the transform replaces them with keyed hashes, and typed
+usernames are kept (hashed) only when Keycloak matched no user. Rules and
+reasons: `DATA_QUALITY.md`.
+
 ## 3b. Source and simulator (built in M1)
 
 ```mermaid
@@ -248,27 +266,33 @@ erDiagram
         timestamptz landed_at
     }
     fact_auth_events {
-        date event_date PK "partition key"
+        date event_date PK "partition key, UTC day"
         text event_key PK
+        text stream "user or admin"
+        text event_id
         timestamptz event_time "UTC"
         text realm
+        text realm_id
         text event_type
         text category "success|failure|token|logout|admin_action"
         text client_id
-        text user_id
-        text username
+        text user_id "admin: the actor"
+        text username "from user lookup"
+        text username_attempt_hash "HMAC, unmatched only"
         text session_id
-        text ip_hash
+        text ip_hash "HMAC-SHA256"
         text error
-        jsonb details
+        jsonb details "allow-listed"
         text run_id
     }
     quarantine_events {
         bigint quarantine_id PK
         text run_id
+        text stream
         text event_key
-        text[] reasons
-        jsonb row_data
+        text_array rule_ids "never empty"
+        jsonb event "as received"
+        timestamptz event_time
         timestamptz quarantined_at
     }
     pipeline_state {
@@ -303,7 +327,8 @@ each milestone builds them.
 - BigQuery: partitioned by `event_date`, clustered by `realm, event_type`.
 
 ## 7. Planned decisions (ADR written when verified)
+IP privacy was decided in M3 (ADR 0020).
+
 | Topic | Milestone |
 |---|---|
-| IP privacy: HMAC hash vs truncation, retention | M3 |
 | Upsert policy: `DO NOTHING` vs `DO UPDATE` | M4 |

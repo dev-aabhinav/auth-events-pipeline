@@ -11,7 +11,7 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0003](0003-orchestration-airflow-3.md) | Apache Airflow 3.4 (not 2.x), LocalExecutor, TaskFlow | Accepted |
 | [0004](0004-python-3-12.md) | Python 3.12 | Accepted |
 | [0005](0005-transform-with-pandas.md) | Pandas for transforms | Accepted |
-| [0006](0006-validation-custom-rules.md) | Custom Pandas validation rules + quarantine | Accepted |
+| [0006](0006-validation-custom-rules.md) | Custom Pandas validation rules + quarantine | Accepted (refined by 0021) |
 | [0007](0007-local-warehouse-postgresql.md) | PostgreSQL 18, declarative partitioning by day | Accepted |
 | [0008](0008-cloud-warehouse-bigquery.md) | BigQuery, partitioned + clustered, optional | Accepted (sandbox limits to verify in M6) |
 | [0009](0009-summary-tables-sql-in-airflow.md) | Summary tables as plain SQL run by Airflow | Accepted |
@@ -25,6 +25,8 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0017](0017-event-key.md) | Event key: `<stream>:<keycloak id>`, hash fallback | Accepted |
 | [0018](0018-watermark-and-extract-window.md) | Watermark = end of last loaded window; overlap; extract window | Accepted |
 | [0019](0019-raw-landing-table.md) | Raw landing: one row per API response in PostgreSQL | Accepted |
+| [0020](0020-privacy-ip-and-username-pseudonymisation.md) | Keyed-hash IPs and unmatched usernames; minimised details; 30-day raw retention | Accepted |
+| [0021](0021-validation-rules-and-realm-check.md) | Validation rule set; realm check without view-realm; unknown users allowed | Accepted (refines 0006) |
 
 Planned, written in the milestone where they can be verified:
-IP privacy (M3), upsert policy `DO NOTHING` vs `DO UPDATE` (M4).
+upsert policy `DO NOTHING` vs `DO UPDATE` (M4).

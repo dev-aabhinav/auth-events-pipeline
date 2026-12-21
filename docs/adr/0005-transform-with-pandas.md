@@ -32,3 +32,10 @@ so behaviour does not depend on pandas' type guessing.
 "The data per run is small, so I optimised for readability and testability.
 Pandas lets me write each step as a small pure function with a unit test. If
 volume grew 1000x I would move the transform to Spark or into SQL."
+
+## Note added 2026-12-21 (M3)
+The transform extracts nested fields with small explicit functions
+(`_stage_user`, `_stage_admin`) instead of `pd.json_normalize`: user and admin
+events nest different fields, and each field needs a lenient conversion (a
+wrong type becomes NA so validation can quarantine it). Pandas does the
+column work: dtypes, time conversion, validation masks, lookups.

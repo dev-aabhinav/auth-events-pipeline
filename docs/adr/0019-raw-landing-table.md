@@ -43,3 +43,8 @@ path uses.
 tagged with the run and window. If I find a bug in a transform next week, I
 replay from raw instead of asking the source again, which matters because
 Keycloak deletes events after seven days."
+
+## Note added 2026-12-21 (M3)
+ADR 0020 sets the raw retention to 30 days (daily delete from M5); IPs are
+hashed in the transform, so they never leave the raw layer and the
+quarantine table.
