@@ -44,7 +44,11 @@ def test_no_import_errors(dagbag: DagBag) -> None:
 
 
 def test_expected_dags_and_no_helper_parsed_as_a_dag(dagbag: DagBag) -> None:
-    assert sorted(dagbag.dag_ids) == ["auth_events_incremental", "auth_events_maintenance"]
+    assert sorted(dagbag.dag_ids) == [
+        "auth_events_daily_summary",
+        "auth_events_incremental",
+        "auth_events_maintenance",
+    ]
     parsed = sorted(Path(s.file).name for s in dagbag.dagbag_stats)
     assert "_shared.py" not in parsed  # excluded by dags/.airflowignore
 
@@ -86,6 +90,15 @@ def test_maintenance_runs_daily_with_three_independent_tasks(dagbag: DagBag) -> 
         "retention": set(),
     }
     assert dag.get_task("health_check").retries == 1
+
+
+def test_summary_rebuilds_hourly_one_run_at_a_time(dagbag: DagBag) -> None:
+    dag = dagbag.dags["auth_events_daily_summary"]
+    timetable = coerce_to_core_timetable(dag.timetable)
+    assert type(timetable).__name__ == "CronTriggerTimetable"
+    assert timetable.summary == "7 * * * *"
+    assert (dag.catchup, dag.max_active_runs) == (False, 1)
+    assert [t.task_id for t in dag.tasks] == ["rebuild"]
 
 
 def _all_tasks(dagbag: DagBag) -> list[Any]:
