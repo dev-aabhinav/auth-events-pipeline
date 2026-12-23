@@ -1,6 +1,8 @@
 """Pipeline command line:  python -m pipeline <command>
 
     migrate                          apply pending SQL migrations to the warehouse
+                                     (and set the dashboard role's password if
+                                     DASHBOARD_DB_PASSWORD is set)
     extract [--start T --end T]      extract one interval and land raw pages
             [--run-id ID] [--backfill]
     transform --run-id ID [--sample N]
@@ -13,6 +15,9 @@
     run [--start T --end T]          the whole pipeline for one interval:
         [--run-id ID] [--backfill]   extract, transform, load; recorded in
                                      pipeline_runs
+    summaries [--day D] [--days N]   rebuild the summary tables and
+                                     suspicious_activity for N days (default 3)
+                                     ending with D (default today, UTC)
     bigquery-sync                    copy changed days to BigQuery (needs
         [--start-date D --end-date D]  BIGQUERY_PROJECT and a key file); with
                                      dates, re-copy exactly those days
@@ -34,7 +39,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime, timedelta
 
 from pipeline.config import load_settings
-from pipeline.db import connect, migrate
+from pipeline.db import connect, migrate, set_dashboard_password
 from pipeline.keycloak_client import client_from_settings
 from pipeline.run_extract import run_extract
 from pipeline.run_pipeline import run_load, run_pipeline
@@ -79,6 +84,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     rn.add_argument("--end", type=_utc)
     rn.add_argument("--run-id")
     rn.add_argument("--backfill", action="store_true", help="ignore the watermark")
+    su = sub.add_parser("summaries", help="rebuild summaries for a range of days")
+    su.add_argument("--day", type=date.fromisoformat, help="last day (default: today, UTC)")
+    su.add_argument("--days", type=int, default=3, help="number of days (default 3)")
     bs = sub.add_parser("bigquery-sync", help="copy changed days to BigQuery")
     bs.add_argument("--start-date", type=date.fromisoformat)
     bs.add_argument("--end-date", type=date.fromisoformat)
@@ -115,7 +123,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(json.dumps(day_counts))
             return 0 if all(c["match"] for c in counts) else 1
         if args.command == "migrate":
-            print(json.dumps({"applied": migrate(conn)}))
+            applied = migrate(conn)
+            if settings.dashboard_db_password:
+                set_dashboard_password(conn, settings.dashboard_db_password)
+            password_set = bool(settings.dashboard_db_password)
+            print(json.dumps({"applied": applied, "dashboard_password_set": password_set}))
+            return 0
+        if args.command == "summaries":
+            from pipeline.summaries import lookback, rebuild_summaries
+
+            first, last = lookback(args.day or datetime.now(UTC).date(), args.days)
+            print(json.dumps(rebuild_summaries(conn, first, last).summary()))
             return 0
         if args.command == "transform":
             users = user_lookup(client_from_settings(settings).list_users())
