@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **design draft, updated in M2** (source, simulator and extract built; events API verified). Each section is updated in the milestone that
+Status: **updated in M5** (source, simulator, extract, transform, load and Airflow scheduling built and verified; BigQuery, summaries and dashboard still design). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -25,7 +25,8 @@ flowchart LR
 
     subgraph orch[Airflow 3.4 - LocalExecutor]
         D1[DAG 1: auth_events_incremental<br/>every 15 min]
-        D2[DAG 2: auth_events_daily_summary<br/>daily]
+        DM[auth_events_maintenance<br/>daily 00:30: reconcile,<br/>health, retention]
+        D2[DAG 2: auth_events_daily_summary<br/>daily, M7]
         AFDB[(Airflow metadata DB<br/>PostgreSQL 18)]
     end
 
@@ -43,6 +44,7 @@ flowchart LR
 
     KC -->|Admin REST API<br/>service-account token| D1
     D1 --> RAW & FACT & Q & ST & RUNS
+    DM --> RAW & FACT & Q
     D1 -.->|only if credentials set| BQ
     D2 --> SUM
     FACT --> D2
@@ -62,24 +64,60 @@ flowchart LR
 | Daily partitions | One partition per event date | One register book per day |
 | DAG 2 | Daily summaries, lookback recompute | The warden's daily report |
 
-## 3. DAG 1: `auth_events_incremental` (every 15 minutes)
+## 3. DAG 1: `auth_events_incremental` (every 15 minutes, built in M5)
 
 ```mermaid
 flowchart LR
-    A[extract_user_events] --> C[transform]
-    B[extract_admin_events] --> C
-    U[refresh_user_lookup] --> C
-    C --> V[validate]
-    V --> P[load_postgres<br/>+ advance watermark<br/>same transaction]
-    P --> G[load_bigquery<br/>skipped without credentials]
-    G --> M[record_run_metrics]
+    T["CronDataIntervalTimetable<br/>*/15 * * * * UTC<br/>run at 10:45 owns [10:30, 10:45)"] --> E
+    E["extract<br/>start_run, extract both streams,<br/>land raw pages"] -->|"XCom: counts only"| L
+    L["load<br/>user lookup, transform, validate,<br/>quarantine, upsert + watermark<br/>(one transaction), finish_run"]
+    E -. final failure .-> A[alert: log line + optional webhook]
+    L -. final failure .-> A
 ```
 
-Each Airflow run owns a **data interval** `[start, end)`. The extract window is
-`[watermark - overlap, end)`. The raw API responses are stored before
-transforming, so any run can be replayed. Only small summaries (row counts,
-raw batch IDs) travel between tasks through XCom; data itself goes through the
-warehouse.
+Each Airflow run owns a **data interval** `[start, end)`. Airflow 3 gives a
+cron string a zero-length interval (`CronTriggerTimetable`), so the DAG names
+`CronDataIntervalTimetable` explicitly, and `run_interval()` fails a run whose
+interval is empty. The extract window is
+`[min(watermark, start) - overlap, end)`. The raw API responses are stored
+before transforming, so a retry of `load` (or any later replay) reads the same
+pages without calling the events API again. Only small summaries (counts,
+seconds) travel between tasks through XCom; data goes through the warehouse.
+
+| Setting | Value | Why |
+|---|---|---|
+| `catchup` | False | The watermark already refills gaps; past ranges use `airflow backfill create` |
+| `max_active_runs` | 1 | Watermark moves stay in order |
+| retries | 3, exponential backoff 1 → 2 → 4 min (max 10) | Rides out a Keycloak or database restart |
+| `execution_timeout` | 10 min | A hung call cannot hold the run |
+| `on_failure_callback` | `alert_on_failure` | Fires only after the last retry |
+| backfill | run type `backfill`, or param `backfill=true` | Ignores the watermark; never moves it back or across a gap (ADR 0025) |
+| manual trigger | owns the last full 15-minute interval before the trigger | Airflow 3 manual runs have no data interval of their own |
+
+Deployment, secrets and the reasons for this split: ADR 0024. Operations:
+[RUNBOOK.md](RUNBOOK.md).
+
+### Maintenance DAG: `auth_events_maintenance` (daily, 00:30 UTC, M5)
+Three independent tasks, so one failing does not block the others:
+`reconcile_previous_day` (re-extract and reload yesterday as a backfill, catching
+events later than the overlap), `health_check` (watermarks less than 1 hour
+behind, default partition empty; raises and alerts otherwise) and `retention`
+(delete `raw_events` and `quarantine_events` older than 30 days, ADR 0020).
+
+### Orchestration code map (M5)
+```mermaid
+flowchart LR
+    DAG1[dags/auth_events_incremental.py] --> SH[dags/_shared.py<br/>Connections/Variables → Settings,<br/>DEFAULT_ARGS, alert callback]
+    DAG2[dags/auth_events_maintenance.py] --> SH
+    DAG1 --> OR[pipeline/orchestration.py<br/>run_interval, is_backfill,<br/>extract_step, load_step]
+    DAG2 --> MA[pipeline/maintenance.py<br/>previous_day, check_health,<br/>apply_retention]
+    DAG2 --> RP[pipeline/run_pipeline.py]
+    SH --> AL[pipeline/alerts.py]
+    OR --> RE[run_extract.py] & RP
+    OR --> RU[runs.py<br/>start/resume/finish/fail_run]
+```
+Only `dags/` imports Airflow; everything under `pipeline/` is unit-tested
+without it (ADR 0001).
 
 **Events API behaviour (verified in M1, ADR 0015).** Keycloak 26.8.3 filters by
 epoch milliseconds with both bounds inclusive, orders by time only (no
@@ -115,7 +153,7 @@ can never move it backwards. A run owning `[interval_start, interval_end)` reads
 ### Extract code map (M2)
 ```mermaid
 flowchart LR
-    CLI["python -m pipeline extract<br/>(Airflow task in M5)"] --> RE[run_extract.py]
+    CLI["python -m pipeline extract<br/>(Airflow task extract)"] --> RE[run_extract.py]
     RE --> ST[state.py<br/>get_watermark]
     RE --> WI[window.py<br/>compute_window]
     RE --> EX[extract.py<br/>fetch_window: time paging + ties]
@@ -132,7 +170,7 @@ order, a JSON list; anything else stops the run (`ExtractError`).
 ### Transform and validation code map (M3, ADR 0020, ADR 0021)
 ```mermaid
 flowchart LR
-    CLI["python -m pipeline transform<br/>(Airflow task in M5)"] --> RT[run_transform.py]
+    CLI["python -m pipeline transform<br/>(inside Airflow task load)"] --> RT[run_transform.py]
     RT --> RL[raw_landing.py<br/>read_pages, read_window]
     RT --> TS[transform.py<br/>stage_events: lenient]
     TS --> VA[validate.py<br/>16 rules → valid / quarantined]
@@ -150,7 +188,7 @@ reasons: `DATA_QUALITY.md`.
 ### Load code map (M4, ADR 0022, ADR 0023)
 ```mermaid
 flowchart LR
-    CLI["python -m pipeline run / load<br/>(Airflow tasks in M5)"] --> RP[run_pipeline.py]
+    CLI["python -m pipeline run / load<br/>(Airflow tasks extract + load)"] --> RP[run_pipeline.py]
     RP --> RU[runs.py<br/>start / finish / fail<br/>own commits]
     RP --> RE[run_extract]
     RP --> RT[run_transform]

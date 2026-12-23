@@ -23,11 +23,13 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0015](0015-keycloak-events-api-behaviour.md) | Keycloak events API behaviour; page by time, not offset | Accepted (verified) |
 | [0016](0016-event-simulator-design.md) | Event simulator: real endpoints, synthetic identities, seeded plans | Accepted |
 | [0017](0017-event-key.md) | Event key: `<stream>:<keycloak id>`, hash fallback | Accepted |
-| [0018](0018-watermark-and-extract-window.md) | Watermark = end of last loaded window; overlap; extract window | Accepted |
+| [0018](0018-watermark-and-extract-window.md) | Watermark = end of last loaded window; overlap; extract window | Accepted (refined by 0025) |
 | [0019](0019-raw-landing-table.md) | Raw landing: one row per API response in PostgreSQL | Accepted |
 | [0020](0020-privacy-ip-and-username-pseudonymisation.md) | Keyed-hash IPs and unmatched usernames; minimised details; 30-day raw retention | Accepted |
 | [0021](0021-validation-rules-and-realm-check.md) | Validation rule set; realm check without view-realm; unknown users allowed | Accepted (refines 0006) |
 | [0022](0022-upsert-policy.md) | Upsert: `ON CONFLICT DO UPDATE ... WHERE content IS DISTINCT FROM` | Accepted |
 | [0023](0023-transactions-and-crash-safety.md) | Autocommit connections, explicit transaction blocks, one transaction per load | Accepted |
+| [0024](0024-airflow-deployment-and-dag-design.md) | Airflow image with `--no-deps`, env-var Connections, data-interval timetable, extract → load tasks, retries and alerts | Accepted |
+| [0025](0025-watermark-never-jumps-a-gap.md) | The watermark moves only forward and only from a contiguous window | Accepted (refines 0018) |
 
 Planned, written in the milestone where they can be verified: none open.

@@ -20,7 +20,7 @@ loaded (ADR 0018). Moved only by the load step (M4), only forward.
 | `stream` | text, PK | `user` or `admin` (CHECK) |
 | `watermark` | timestamptz, not null | End (exclusive) of the last fully loaded window, UTC |
 | `updated_at` | timestamptz | Last change |
-| `updated_by_run` | text | Run id that last moved it |
+| `updated_by_run` | text | Run id that last moved it (a load that keeps the value does not change it, ADR 0025) |
 
 ## `raw_events` (migration 001)
 One row per Keycloak API response, stored unchanged (ADR 0019).
@@ -44,7 +44,7 @@ run's pages instead of duplicating them); index `(run_id, stream)` for replay;
 index `(fetched_at)` for retention.
 
 Contains raw IP addresses and usernames from Keycloak (synthetic here).
-Retention: 30 days, deleted daily from M5 (ADR 0020).
+Retention: 30 days, deleted daily by the `auth_events_maintenance` DAG (ADR 0020).
 
 ## `quarantine_events` (migration 002)
 Events that failed validation, exactly as received, with every failed rule

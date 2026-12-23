@@ -11,12 +11,13 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M4, the pipeline loads end to end from the command line.** Events
-> are read incrementally from Keycloak, landed raw, transformed (hashed IPs),
-> validated (failures quarantined with reasons) and upserted into a
-> day-partitioned PostgreSQL table, with the watermark moved in the same
-> transaction. Crash safety is tested by fault injection and killing the
-> process mid-load. Airflow scheduling is not built yet. See the roadmap.
+> Status: **M5, Airflow runs the pipeline every 15 minutes.** Events are read
+> incrementally from Keycloak, landed raw, transformed (hashed IPs), validated
+> (failures quarantined with reasons) and upserted into a day-partitioned
+> PostgreSQL table, with the watermark moved in the same transaction. Airflow
+> 3.4 schedules it with retries, failure alerts and backfills, and a daily DAG
+> reconciles yesterday, checks health and applies 30-day retention. BigQuery,
+> summaries and the dashboard are next. See the roadmap.
 
 ## What it will do
 - Extract user and admin events from Keycloak's Admin REST API every 15
@@ -47,16 +48,27 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions:
 
 ## Quick start
 Requires Docker with Compose. What runs today: Keycloak, its database, the
-traffic simulator and the warehouse database; the extract and transform steps
-run from the command line (`python -m pipeline run`). The rest is added milestone by milestone.
+traffic simulator, the warehouse database, and Airflow (metadata database,
+api-server, scheduler, DAG processor) running the pipeline every 15 minutes.
 
 ```bash
 cp .env.example .env        # then replace every CHANGE_ME with a random value
 docker compose up -d --build
-docker compose logs -f simulator
+docker compose ps           # all healthy; airflow-init and pipeline-migrate exit 0
 ```
-Keycloak's admin console is at http://localhost:8080 (user `admin`, password
-from `.env`); the `demo` realm's **Events** tab shows the generated traffic.
+- Airflow UI: http://localhost:8081 (user and password from `.env`,
+  `AIRFLOW_ADMIN_*`). `auth_events_incremental` starts on its own; the first
+  run is the last full 15-minute interval.
+- Keycloak admin console: http://localhost:8080 (user `admin`, password from
+  `.env`); the `demo` realm's **Events** tab shows the generated traffic.
+- Operating it (health queries, alerts, backfills, failures):
+  [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
+Backfill a past range through Airflow (4 runs, 09:00–10:00):
+```bash
+docker compose exec airflow-scheduler airflow backfill create --dag-id auth_events_incremental \
+  --from-date 2026-12-21T09:00:00+00:00 --to-date 2026-12-21T09:45:00+00:00
+```
 
 Run a scenario on demand:
 ```bash
@@ -64,8 +76,7 @@ docker compose run --rm simulator run --mode brute-force --minutes 1
 ```
 Other modes: `normal`, `spike`, `quiet`, `admin`.
 
-Extract the last full 15-minute interval into the raw landing table (from the
-host; Airflow will run this from M5):
+The same pipeline from the command line, without Airflow (from the host):
 ```bash
 set -a; . ./.env; set +a
 export KEYCLOAK_URL=http://localhost:8080 WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433
@@ -83,6 +94,8 @@ pip install -e ".[dev]"
 ruff check . && ruff format --check . && mypy && pytest
 pytest -m integration        # needs the stack running
 ```
+DAG integrity tests run inside the Airflow image (as CI does); the command is at
+the top of `tests/dags/test_dag_integrity.py`.
 
 ## Measured results
 Not measured yet. Every number here will come from a dated run recorded in
@@ -96,7 +109,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 | M2 | Extract: API client, watermark, overlap, raw landing | done |
 | M3 | Transform and validate, quarantine | done |
 | M4 | PostgreSQL load, crash-injection tests | done |
-| M5 | Airflow DAG 1, backfill, DAG import test | not started |
+| M5 | Airflow DAG 1, backfill, retries and alerts, maintenance DAG, DAG import test | done |
 | M6 | BigQuery load (optional) | not started |
 | M7 | Daily summaries and dashboard | not started |
 | M8 | Measurements | not started |
@@ -106,15 +119,15 @@ Not measured yet. Every number here will come from a dated run recorded in
 | Path | Contents |
 |---|---|
 | `pipeline/` | Pipeline logic as a plain Python package (no Airflow imports) |
-| `dags/` | Thin Airflow DAG files |
+| `dags/` | Thin Airflow DAG files (incremental, maintenance) and their shared helpers |
 | `simulator/` | Synthetic traffic generator (standard library only) |
 | `sql/` | Numbered PostgreSQL migrations (and, later, summary SQL) |
 | `scripts/` | Developer tools (recording API fixtures) |
-| `tests/` | `unit/` (no network, recorded Keycloak fixtures) and `integration/` (Docker stack) |
+| `tests/` | `unit/` (no network, recorded Keycloak fixtures), `integration/` (Docker stack), `dags/` (inside the Airflow image) |
 | `bench/` | Measurement scripts and dated raw results |
 | `deploy/` | Keycloak realm import, Dockerfiles, service configuration |
 | `docker-compose.yml` | The whole local stack |
-| `docs/` | Architecture, data model, data quality, idempotency and late data, ADRs; later runbook |
+| `docs/` | Architecture, data model, data quality, idempotency and late data, runbook, ADRs |
 
 ## License
 MIT, see [LICENSE](LICENSE).

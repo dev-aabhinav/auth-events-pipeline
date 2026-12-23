@@ -37,7 +37,7 @@ detect brute force (M7), and who changed what in admin events.
    representation (names, email) is never copied.
 4. **Raw data keeps everything** (`raw_events`, `quarantine_events`): it is
    needed for replay and triage. Its retention is **30 days**, enforced by a
-   daily delete in the Airflow maintenance task (M5) using the `fetched_at` /
+   daily delete in the Airflow maintenance task (M5, implemented 2026-12-23 in `pipeline/maintenance.py`, DAG `auth_events_maintenance`) using the `fetched_at` /
    `quarantined_at` indexes. The fact table holds only pseudonymised data and
    has no retention limit in this demo.
 5. The key lives only in the environment (`IP_HASH_KEY`, ADR 0014); it is a

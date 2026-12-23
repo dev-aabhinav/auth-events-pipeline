@@ -21,7 +21,7 @@ entries, and the bookmark only moves in the same motion as the copying.
 | Quarantine replaced per run | Two copies of a rerun's bad events | `quarantine.replace_quarantine` |
 | Upsert with `IS DISTINCT FROM` | Duplicate rows; needless rewrites of identical rows | `load._upsert_statement` |
 | Rows + watermark in one transaction | Bookmark ahead of the data (loss) or behind with half the rows | `load.commit_load` |
-| `GREATEST` on the watermark | A backfill moving the bookmark back | `state.advance_watermark` |
+| Watermark moves only forward and only from a contiguous window | A backfill moving the bookmark back, or forward across unloaded time (ADR 0025) | `state.advance_watermark` |
 | Autocommit + explicit blocks | "Committed" blocks that were only savepoints | `db.connect` |
 | Staging table `ON COMMIT DROP` | Leftover staging data after a crash | `load.load_rows` |
 
@@ -33,7 +33,7 @@ sequenceDiagram
     R->>PG: create missing day partitions
     R->>PG: COPY rows into TEMP staging (ON COMMIT DROP)
     R->>PG: INSERT … ON CONFLICT DO UPDATE … WHERE content IS DISTINCT FROM
-    R->>PG: watermark = GREATEST(watermark, window end), per stream
+    R->>PG: watermark = window end, per stream, if forward and window start <= watermark
     R->>PG: COMMIT
     Note over R,PG: a crash before COMMIT discards ALL of it, and the rerun repeats it
 ```
@@ -49,6 +49,9 @@ sequenceDiagram
 | A replay after a transform change | Changed rows updated (and counted), first-load time kept | `test_changed_content_is_updated_and_counted` |
 | A user deleted between two reads | Username kept, row unchanged | `test_a_username_is_not_erased_when_the_user_disappears` |
 | Backfill of an old interval | Rows inserted into old partitions, watermark not moved back | `test_a_backfill_never_moves_the_watermark_back` |
+| Backfill of a range *after* the watermark (gap before it) | Rows loaded; watermark kept, so the gap stays visible to the next run (ADR 0025) | `test_watermark_never_jumps_over_a_gap`, `test_backfill_step_does_not_jump_the_watermark_over_a_gap` |
+| Airflow retries only the `load` task | Same raw pages reloaded; run ends `success` with the same attempt number | `test_load_failure_marks_run_failed_and_its_retry_succeeds` |
+| A finished Airflow run is cleared and re-run | 0 inserted, all unchanged; attempt 2 | `test_rerunning_a_finished_run_changes_nothing` |
 | Keycloak down for a while | Runs fail and are recorded as failed; the watermark stays; the next successful run's window starts at the old watermark and refills the gap | ADR 0018; `test_scheduled_run_reads_from_watermark_minus_overlap` |
 | Failed run retried with the same run id | `pipeline_runs.attempt` increments; status ends `success` | `test_run_pipeline_records_failures_retries_and_success` |
 | Invalid events in a window | Quarantined with reasons; good events load; watermark still moves | `test_quarantined_events_are_not_loaded_but_the_watermark_still_moves` |
@@ -65,7 +68,7 @@ transaction commits (ADR 0015), so this is normal, usually by milliseconds.
 | How late | Caught by |
 |---|---|
 | Up to the overlap (10 min, `EXTRACT_OVERLAP_MINUTES`) | The next scheduled run: its window starts at `watermark − overlap`. Proven by `test_a_late_event_found_in_the_overlap_is_loaded_into_its_own_day` (the event lands in its own, earlier day partition) |
-| More than the overlap | Not by scheduled runs. A backfill of that interval (`--backfill`) catches it, idempotently. M5 adds a daily reconciliation backfill of the previous day |
+| More than the overlap | Not by scheduled runs. The daily `reconcile_previous_day` task (M5) re-reads the whole previous UTC day as a backfill and inserts what was missed, idempotently; any other range: a backfill (RUNBOOK.md) |
 | More than 7 days | Never: Keycloak has deleted it (event expiry, ADR 0015) |
 
 Summaries recompute a 3-day lookback (M7) so late events are reflected in
@@ -73,10 +76,13 @@ daily numbers.
 
 ## Concurrency
 Two loads at once (an overlapping backfill and a scheduled run):
-- partition creation is serialised by an advisory lock;
+- loads are serialised: every load takes the transaction-level advisory lock
+  for partition creation first (`ensure_partitions`), so a second load waits
+  until the first commits (this also rules out deadlocks between their
+  upserts). The incremental DAG also has `max_active_runs=1`;
 - `INSERT … ON CONFLICT` is safe for concurrent inserts of the same key (one
   waits for the other, then updates or skips);
-- the watermark upsert uses `GREATEST`, so the final value is the larger end;
+- the watermark update keeps the larger end and refuses a window that starts after the stored value (ADR 0025);
 - each session has its own temporary staging table.
 
 ## Evidence from a real run
@@ -85,3 +91,9 @@ loading the same run again gave 0 inserted, 1,888 unchanged; replaying two
 older runs from raw inserted only the events not loaded yet (1,482 new, and
 984 unchanged); every key in the fact table is distinct; the default partition
 is empty. Functional checks, not performance measurements.
+
+`bench/results/2026-12-23-m5-airflow/` (Airflow): a scheduled run failed 3
+times (a bug), then succeeded on try 4 after the fix; an
+`airflow backfill create` over already-loaded intervals gave 0 inserted and
+1,768 unchanged, with the watermark untouched; and a backfill of the gap left
+by the ADR 0025 bug inserted 866 events.

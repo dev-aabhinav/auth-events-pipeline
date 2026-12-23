@@ -70,7 +70,7 @@ Measured on 1,482 landed events (ADR 0021):
 exactly as received, `rule_ids`, run id, stream, parsed time if any.
 Rerunning a transform for a run **replaces** that run's quarantine rows (one
 copy per run and event). Raw IPs are present here, so it follows the raw
-retention: 30 days (ADR 0020, enforced from M5).
+retention: 30 days (ADR 0020, deleted daily by the `auth_events_maintenance` DAG).
 
 Triage queries:
 
