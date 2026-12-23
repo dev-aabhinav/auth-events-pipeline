@@ -10,3 +10,5 @@ secrets/
 .ruff_cache/
 bench/
 docs/
+# The Airflow image needs pipeline/ and sql/ only; DAGs are mounted at runtime.
+logs/

@@ -5,9 +5,68 @@
 #
 # M1: Keycloak + its database + the traffic simulator.
 # M2: the warehouse database (raw landing, pipeline state).
-# Airflow and Grafana are added in later milestones.
+# M5: Airflow (metadata DB, init, api-server, scheduler, DAG processor) and a
+#     one-shot service that applies the warehouse migrations.
+# Grafana is added in a later milestone.
 
 name: auth-events-pipeline
+
+# Settings shared by every Airflow container (YAML anchor, merged with <<:).
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: deploy/airflow/Dockerfile
+  image: auth-events-pipeline-airflow:local
+  # The official image's airflow user; group 0 so files stay writable.
+  user: "50000:0"
+  environment: &airflow-env
+    # LocalExecutor: the scheduler runs tasks as local processes (ADR 0003).
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    # FAB auth manager: a real login with a password from .env.
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    # Use only URL-safe characters in AIRFLOW_DB_PASSWORD (it is part of a URL).
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:${AIRFLOW_DB_PASSWORD:?set AIRFLOW_DB_PASSWORD in .env}@airflow-db/airflow
+    # Encrypts connections and variables stored in the metadata DB.
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?set AIRFLOW_FERNET_KEY in .env}
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    # "docker compose up" should start the schedule without a click in the UI.
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    # Airflow 3: tasks talk to the api-server (Task Execution API), not to the
+    # metadata DB. JWT_SECRET signs the short-lived tokens tasks use for it.
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?set AIRFLOW_JWT_SECRET in .env}
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET_KEY:?set AIRFLOW_API_SECRET_KEY in .env}
+    # Public URL of the UI, used in log links inside alerts.
+    AIRFLOW__API__BASE_URL: http://localhost:8081
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    # --- Pipeline secrets, as Airflow Connections/Variables (ADR 0014) ---
+    # Read by dags/_shared.py. Environment-variable connections are never
+    # written to the metadata DB, and their values come from .env only.
+    AIRFLOW_CONN_KEYCLOAK_PIPELINE: >-
+      {"conn_type": "http", "host": "keycloak", "port": 8080, "schema": "http",
+      "login": "${PIPELINE_CLIENT_ID:-pipeline-extractor}",
+      "password": "${PIPELINE_CLIENT_SECRET:?set PIPELINE_CLIENT_SECRET in .env}",
+      "extra": {"realm": "${KEYCLOAK_REALM:-demo}"}}
+    AIRFLOW_CONN_WAREHOUSE: >-
+      {"conn_type": "postgres", "host": "warehouse-db", "port": 5432,
+      "schema": "${WAREHOUSE_DB:-warehouse}", "login": "${WAREHOUSE_USER:-pipeline}",
+      "password": "${WAREHOUSE_PASSWORD:?set WAREHOUSE_PASSWORD in .env}"}
+    AIRFLOW_VAR_IP_HASH_KEY: ${IP_HASH_KEY:?set IP_HASH_KEY in .env}
+    # Optional: a Slack-style incoming webhook for failure alerts.
+    AIRFLOW_VAR_ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    # --- Non-secret pipeline tunables (read by pipeline.config) ---
+    EXTRACT_OVERLAP_MINUTES: ${EXTRACT_OVERLAP_MINUTES:-10}
+    EXTRACT_PAGE_SIZE: ${EXTRACT_PAGE_SIZE:-100}
+    HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-10}
+    HTTP_MAX_ATTEMPTS: ${HTTP_MAX_ATTEMPTS:-4}
+    EXTRACT_INITIAL_LOOKBACK_HOURS: ${EXTRACT_INITIAL_LOOKBACK_HOURS:-24}
+  volumes:
+    # DAG files are mounted (edit and see them reparsed); the pipeline
+    # package is baked into the image (rebuild after changing it).
+    - ./dags:/opt/airflow/dags:ro
+    # Task logs: written by the scheduler (it runs the tasks), read by the
+    # api-server to show them in the UI.
+    - airflow-logs:/opt/airflow/logs
 
 services:
   keycloak-db:
@@ -116,6 +175,124 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # --- Warehouse migrations (one-shot) ---------------------------------------
+  # Applies sql/*.sql before the scheduler starts; exits when done. Safe to run
+  # again (applied files are skipped; an advisory lock stops two at once).
+  pipeline-migrate:
+    image: auth-events-pipeline-airflow:local
+    build:
+      context: .
+      dockerfile: deploy/airflow/Dockerfile
+    entrypoint: ["python", "-m", "pipeline", "migrate"]
+    environment:
+      WAREHOUSE_HOST: warehouse-db
+      WAREHOUSE_PORT: "5432"
+      WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
+      WAREHOUSE_USER: ${WAREHOUSE_USER:-pipeline}
+      WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:?set WAREHOUSE_PASSWORD in .env}
+      # load_settings() checks every required secret, even for migrate.
+      PIPELINE_CLIENT_SECRET: ${PIPELINE_CLIENT_SECRET:?set PIPELINE_CLIENT_SECRET in .env}
+      IP_HASH_KEY: ${IP_HASH_KEY:?set IP_HASH_KEY in .env}
+    depends_on:
+      warehouse-db:
+        condition: service_healthy
+    restart: "no"
+
+  # --- Airflow ----------------------------------------------------------------
+  # Airflow's own metadata database (DAG runs, task states, users), separate
+  # from the warehouse so pipeline data and orchestration state never mix.
+  airflow-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?set AIRFLOW_DB_PASSWORD in .env}
+    volumes:
+      - airflow-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: creates/upgrades the metadata schema and the admin user, then exits.
+  # Runs as root only to hand the shared log volume to the airflow user.
+  airflow-init:
+    <<: *airflow-common
+    user: "0:0"
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - chown -R 50000:0 /opt/airflow/logs && exec /entrypoint airflow version
+    environment:
+      <<: *airflow-env
+      # Read by the image's entrypoint script.
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_ADMIN_USERNAME:-admin}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?set AIRFLOW_ADMIN_PASSWORD in .env}
+    depends_on:
+      airflow-db:
+        condition: service_healthy
+    restart: "no"
+
+  # UI and REST API on http://localhost:8081, plus the Task Execution API.
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      # 8081 on the host because Keycloak already uses 8080.
+      - "8081:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Decides which runs are due and, with LocalExecutor, runs their tasks.
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      pipeline-migrate:
+        condition: service_completed_successfully
+      airflow-apiserver:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Parses the files in dags/ and stores the DAG structure for the scheduler.
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   keycloak-db-data:
   warehouse-db-data:
+  airflow-db-data:
+  airflow-logs:
