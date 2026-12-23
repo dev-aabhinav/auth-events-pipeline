@@ -60,6 +60,15 @@ x-airflow-common: &airflow-common
     HTTP_TIMEOUT_SECONDS: ${HTTP_TIMEOUT_SECONDS:-10}
     HTTP_MAX_ATTEMPTS: ${HTTP_MAX_ATTEMPTS:-4}
     EXTRACT_INITIAL_LOOKBACK_HOURS: ${EXTRACT_INITIAL_LOOKBACK_HOURS:-24}
+    # --- Optional BigQuery copy (ADR 0026). Empty project = sync_bigquery is skipped.
+    BIGQUERY_PROJECT: ${BIGQUERY_PROJECT:-}
+    BIGQUERY_DATASET: ${BIGQUERY_DATASET:-auth_events}
+    BIGQUERY_LOCATION: ${BIGQUERY_LOCATION:-US}
+    BIGQUERY_SYNC_LOOKBACK_DAYS: ${BIGQUERY_SYNC_LOOKBACK_DAYS:-30}
+    # The key file is ./secrets/gcp-key.json on your machine (git-ignored),
+    # mounted below. Set only when a project is set: `${VAR:+value}` gives
+    # `value` if VAR is non-empty, else nothing.
+    GOOGLE_APPLICATION_CREDENTIALS: ${BIGQUERY_PROJECT:+/opt/airflow/secrets/gcp-key.json}
   volumes:
     # DAG files are mounted (edit and see them reparsed); the pipeline
     # package is baked into the image (rebuild after changing it).
@@ -67,6 +76,8 @@ x-airflow-common: &airflow-common
     # Task logs: written by the scheduler (it runs the tasks), read by the
     # api-server to show them in the UI.
     - airflow-logs:/opt/airflow/logs
+    # Service-account key for BigQuery (read-only; the folder is git-ignored).
+    - ./secrets:/opt/airflow/secrets:ro
 
 services:
   keycloak-db:

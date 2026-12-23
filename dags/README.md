@@ -7,7 +7,7 @@ Airflow (ADR 0001, ADR 0024).
 
 | File | What |
 |---|---|
-| `auth_events_incremental.py` | Every 15 minutes: `extract` → `load` for the run's data interval |
+| `auth_events_incremental.py` | Every 15 minutes: `extract` → `load` for the run's data interval, then `sync_bigquery` (copies changed days; skipped without a BigQuery project) |
 | `auth_events_maintenance.py` | Daily 00:30 UTC: reconcile yesterday, health check, 30-day retention |
 | `_shared.py` | Settings from Airflow Connections/Variables, retry defaults, the failure-alert callback |
 | `.airflowignore` | Stops Airflow parsing `_shared.py` as a DAG file |

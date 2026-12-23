@@ -70,7 +70,8 @@ def test_incremental_run_settings(dagbag: DagBag) -> None:
     assert dag.max_active_runs == 1
     assert dag.params["backfill"] is False
     assert dag.get_task("extract").downstream_task_ids == {"load"}
-    assert dag.get_task("load").downstream_task_ids == set()
+    assert dag.get_task("load").downstream_task_ids == {"sync_bigquery"}
+    assert dag.get_task("sync_bigquery").downstream_task_ids == set()
 
 
 def test_maintenance_runs_daily_with_three_independent_tasks(dagbag: DagBag) -> None:
@@ -103,3 +104,22 @@ def test_every_task_alerts_on_final_failure(dagbag: DagBag) -> None:
         callbacks = task.on_failure_callback
         names = [c.__name__ for c in (callbacks if isinstance(callbacks, list) else [callbacks])]
         assert names == ["alert_on_failure"], task.task_id
+
+
+def test_sync_bigquery_is_skipped_when_bigquery_is_not_configured(
+    dagbag: DagBag, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from airflow.sdk.exceptions import AirflowSkipException
+
+    from pipeline.config import load_settings
+
+    settings = load_settings(
+        {"PIPELINE_CLIENT_SECRET": "s", "WAREHOUSE_PASSWORD": "p", "IP_HASH_KEY": "k"}
+    )
+    task = dagbag.dags["auth_events_incremental"].get_task("sync_bigquery")
+    body = task.python_callable  # type: ignore[attr-defined]
+    # The DAG file's own namespace: make its pipeline_settings() return
+    # settings without BigQuery, instead of reading Airflow connections.
+    monkeypatch.setitem(body.__globals__, "pipeline_settings", lambda: settings)
+    with pytest.raises(AirflowSkipException, match="not configured"):
+        body({})
