@@ -32,5 +32,6 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0024](0024-airflow-deployment-and-dag-design.md) | Airflow image with `--no-deps`, env-var Connections, data-interval timetable, extract → load tasks, retries and alerts | Accepted |
 | [0025](0025-watermark-never-jumps-a-gap.md) | The watermark moves only forward and only from a contiguous window | Accepted (refines 0018) |
 | [0026](0026-bigquery-copy-by-day-partition.md) | BigQuery is a copy of PostgreSQL: changed days found by fingerprint, each replaced with a `WRITE_TRUNCATE` load job (sandbox: no DML) | Accepted (refines 0008) |
+| [0027](0027-summaries-suspicious-activity-and-dashboard.md) | Summaries rebuilt by day (3-day lookback, hourly, one transaction); sliding-window brute-force and spray rules; Grafana through a read-only role | Accepted |
 
 Planned, written in the milestone where they can be verified: none open.

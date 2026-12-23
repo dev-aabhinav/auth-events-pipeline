@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **updated in M6** (source, simulator, extract, transform, load, Airflow scheduling and the BigQuery copy built and verified; the BigQuery side only against a fake client so far; summaries and dashboard still design). Each section is updated in the milestone that
+Status: **updated in M7** (source, simulator, extract, transform, load, Airflow scheduling, the BigQuery copy, summaries, suspicious activity and the Grafana dashboard built and verified; the BigQuery side only against a fake client so far). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -11,8 +11,9 @@ refresh, logout and admin change in its own database. Every 15 minutes the
 pipeline copies the new events out through Keycloak's Admin REST API, cleans
 and validates them, and loads them **idempotently** (running the same window
 twice never creates duplicates) into PostgreSQL and, optionally, BigQuery.
-A daily job builds summary tables, and Grafana shows security and
-pipeline-health dashboards.
+An hourly job rebuilds the last 3 days of summary tables and flags
+brute-force and password-spray attacks, and a Grafana dashboard shows security
+and pipeline health.
 
 ## 2. Components
 
@@ -26,7 +27,7 @@ flowchart LR
     subgraph orch[Airflow 3.4 - LocalExecutor]
         D1[DAG 1: auth_events_incremental<br/>every 15 min]
         DM[auth_events_maintenance<br/>daily 00:30: reconcile,<br/>health, retention]
-        D2[DAG 2: auth_events_daily_summary<br/>daily, M7]
+        D2[DAG 2: auth_events_daily_summary<br/>hourly :07, 3-day rebuild]
         AFDB[(Airflow metadata DB<br/>PostgreSQL 18)]
     end
 
@@ -41,7 +42,7 @@ flowchart LR
 
     BQ[(BigQuery copy<br/>partitioned + clustered<br/>optional, sandbox)]
     SYNC[(bigquery_sync_state<br/>fingerprint per day)]
-    GF[Grafana<br/>provisioned dashboards]
+    GF[Grafana 13<br/>provisioned dashboard,<br/>read-only role]
 
     KC -->|Admin REST API<br/>service-account token| D1
     D1 --> RAW & FACT & Q & ST & RUNS
@@ -65,7 +66,9 @@ flowchart LR
 | Idempotent load | Upsert keyed by event key | Copying a page twice never makes two entries |
 | Daily partitions | One partition per event date | One register book per day |
 | BigQuery copy | Changed days re-copied whole, one partition each | A photocopy of each changed register book, replacing the old photocopy |
-| DAG 2 | Daily summaries, lookback recompute | The warden's daily report |
+| DAG 2 | Summaries and suspicious activity, 3 days rebuilt every hour | The warden's report, rewritten each hour for the last 3 days so late pages count |
+| Suspicious activity | Many failures on one account, or one IP failing on many | The warden's red list: someone trying one door again and again, or one stranger trying every door |
+| Grafana (read-only role) | Dashboard over the warehouse | The notice board: anyone can read it, nobody can write in the register through it |
 
 ## 3. DAG 1: `auth_events_incremental` (every 15 minutes, built in M5)
 
@@ -239,20 +242,32 @@ flowchart LR
     TOK & ADM --> KC[(Keycloak events +<br/>admin events, 7-day expiry)]
     PE[pipeline-extractor<br/>view-events, view-users,<br/>kc-admin-api scope] -->|read only| KC
 ```
-Modes: normal, spike (10×), quiet, brute-force, admin (ADR 0016). All
+Modes: normal, spike (10×), quiet, brute-force, spray (M7), admin (ADR 0016). All
 identities are synthetic: RFC 2606 email domain, RFC 5737 IP ranges.
 
-## 4. DAG 2: `auth_events_daily_summary` (daily)
+## 4. DAG 2: `auth_events_daily_summary` (hourly at :07, built in M7)
 
 ```mermaid
 flowchart LR
-    W[wait for the day's<br/>incremental runs] --> H[logins_per_hour]
-    W --> F[failure_rate_per_user]
-    W --> AD[admin_actions_daily]
-    W --> S[suspicious_activity]
+    F[(fact_auth_events)] --> RB["rebuild (one task)<br/>days D-2..D, one REPEATABLE READ<br/>transaction, lock 7_201_004"]
+    RB --> H[(summary_logins_hourly)]
+    RB --> U[(summary_user_failures_daily)]
+    RB --> AD[(summary_admin_actions_daily)]
+    RB --> S[(suspicious_activity<br/>brute_force_user,<br/>password_spray_ip)]
+    H & U & AD & S --> GF[Grafana<br/>as dashboard_reader]
+    F -->|"live tiles, last 24 h"| GF
 ```
-Each task recomputes the last 3 days (lookback) with
-`DELETE days; INSERT days` in one transaction.
+For each table: `DELETE` the 3 days, then `INSERT ... SELECT` them from the
+fact table (`sql/summaries/`). Rebuilding instead of updating makes it
+idempotent, and late events, the 00:30 reconciliation and backfills reach the
+report within the hour. Rules use sliding windows: 10 failures in 10 minutes
+on one account; 5 accounts in 1 hour from one IP. Details: ADR 0027.
+
+| Setting | Value | Why |
+|---|---|---|
+| schedule | `CronTriggerTimetable("7 * * * *")` | Daily-grain tables, refreshed hourly so today's report and new findings appear within the hour; :07 is after the :00 load |
+| lookback | 3 days (D-2..D) | Covers late commits, the reconciliation of yesterday and short outages |
+| `catchup` / `max_active_runs` | False / 1 | Every run recomputes the same days from scratch; old runs add nothing |
 
 ## 5. Key run sequences
 
@@ -409,7 +424,6 @@ each milestone builds them.
   time with `WRITE_TRUNCATE` load jobs (ADR 0026).
 
 ## 7. Planned decisions (ADR written when verified)
-IP privacy was decided in M3 (ADR 0020); the upsert policy in M4 (ADR 0022).
-
-| Topic | Milestone |
-|---|---|
+None open. IP privacy was decided in M3 (ADR 0020), the upsert policy in M4
+(ADR 0022), the BigQuery copy in M6 (ADR 0026), and summaries, rules and the
+dashboard in M7 (ADR 0027).

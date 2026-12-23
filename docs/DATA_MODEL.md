@@ -166,3 +166,53 @@ Created by `ensure_table` in `pipeline/bigquery_sync.py`, not by a migration.
   once.
 - **Sandbox:** tables expire 60 days after creation, and partitions 60 days
   after their date.
+
+## Summary tables (migration 005, M7)
+Rebuilt by `pipeline/summaries.py` (SQL in `sql/summaries/`): for the last 3
+days, `DELETE` the days and `INSERT ... SELECT` them again from
+`fact_auth_events`, all four tables in one transaction (ADR 0027). Every table
+has `computed_at` (when the row was written).
+
+### `summary_logins_hourly`
+| Column | Meaning |
+|---|---|
+| `event_date`, `hour_start`, `realm` | PK; `hour_start` is the UTC hour (CHECK: same day as `event_date`) |
+| `logins`, `login_failures` | `LOGIN`, `LOGIN_ERROR` events (people) |
+| `client_logins` | `CLIENT_LOGIN` (service accounts, e.g. the pipeline itself) |
+| `token_events`, `logouts`, `admin_actions` | By category |
+| `users_logged_in` | Distinct users with a `LOGIN` that hour |
+| `users_failed` | Distinct users (or unknown typed names) with a `LOGIN_ERROR` |
+
+### `summary_user_failures_daily`
+| Column | Meaning |
+|---|---|
+| `event_date`, `realm`, `user_key` | PK; `user_key` = `user_id`, or `unknown:<username_attempt_hash>` for a name that doesn't exist |
+| `username` | From the user lookup (fake names) |
+| `logins`, `failures`, `failure_rate` | `failure_rate` = failures / (logins + failures), 4 decimals, CHECK 0..1 |
+| `invalid_credentials`, `user_disabled`, `user_not_found` | Failures by Keycloak error |
+| `distinct_ips` | Distinct hashed IPs used |
+
+### `summary_admin_actions_daily`
+| Column | Meaning |
+|---|---|
+| `event_date`, `realm`, `actor_user_id`, `action` | PK; `action` from the transform (`create_user`, `disable_user`, `grant_realm_roles`, ...) |
+| `actor_username` | The staff member (fake) |
+| `actions`, `target_users` | Count, and distinct users changed |
+
+### `suspicious_activity`
+| Column | Meaning |
+|---|---|
+| `event_date`, `rule`, `realm`, `subject` | PK. `rule`: `brute_force_user` or `password_spray_ip` (CHECK) |
+| `subject_type`, `subject` | `user` + `user_key`, or `ip` + `ip_hash` |
+| `username` | For `user` findings |
+| `first_seen`, `last_seen` | The subject's first and last login failure that day |
+| `failures` | All of the subject's login failures that day |
+| `peak` | The number that crossed the threshold: failures within 10 minutes (brute force), or accounts within 1 hour (spray) |
+| `distinct_users`, `distinct_ips` | Accounts tried; IPs used |
+| `succeeded_after` | Brute force followed by a successful login within 10 minutes |
+
+## Role `dashboard_reader` (migration 005)
+Read-only login for Grafana. SELECT on `fact_auth_events`, `pipeline_runs`,
+`pipeline_state`, `bigquery_sync_state`, the four summary tables, and the
+columns of `quarantine_events` except `event`. No access to `raw_events`. The
+password is set by `python -m pipeline migrate` from `DASHBOARD_DB_PASSWORD`.

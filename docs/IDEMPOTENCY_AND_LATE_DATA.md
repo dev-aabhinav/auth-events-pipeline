@@ -78,8 +78,12 @@ BigQuery follows by itself: any change to a day (late event, reconciliation,
 backfill) changes the day's fingerprint, and the next sync copies that day
 again, as long as it is within `BIGQUERY_SYNC_LOOKBACK_DAYS` (30) (ADR 0026).
 
-Summaries recompute a 3-day lookback (M7) so late events are reflected in
-daily numbers.
+Summaries follow within the hour: every hour at :07, `auth_events_daily_summary`
+deletes and re-inserts the last 3 days of every summary table and
+`suspicious_activity` from the fact table, in one transaction (ADR 0027).
+Rebuilding the same days twice gives identical rows (tested). A change older
+than 3 days (a long backfill) needs a manual
+`docker compose run --rm pipeline summaries --day D --days N` (RUNBOOK).
 
 ## Concurrency
 Two loads at once (an overlapping backfill and a scheduled run):

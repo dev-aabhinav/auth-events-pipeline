@@ -88,7 +88,9 @@ rows come back as `rows_unchanged`. Keycloak keeps events for 7 days
 (`eventsExpiration` in the realm); older ranges can only be replayed from
 `raw_events` (kept 30 days), with `python -m pipeline load --run-id <old run>`.
 
-The same from the command line, for one arbitrary range:
+The same from the command line, for one arbitrary range (or inside the stack:
+`docker compose run --rm pipeline run --backfill ...`; any CLI command works
+that way, with the settings from `.env`):
 ```bash
 set -a; . ./.env; set +a
 export KEYCLOAK_URL=http://localhost:8080 WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433
@@ -140,6 +142,35 @@ interval, so the task picks it like the CLI does. Its window still starts at
 the watermark minus the overlap, so it is harmless at any time. Tick the
 `backfill` param to read exactly that interval, ignoring the watermark.
 
+## Summaries and the dashboard (M7)
+- **Grafana:** http://localhost:3000, user and password `GRAFANA_ADMIN_*`
+  from `.env`. The dashboard *Auth events* is the home page. It is
+  provisioned from `deploy/grafana/`, so edits in the UI can't be saved:
+  change the JSON in git and `docker compose restart grafana`.
+- **Freshness.** The stat tiles are live (last 24 hours). Charts and tables
+  come from the summary tables, which `auth_events_daily_summary` rebuilds
+  every hour at :07 for the last 3 days. A finding from 10:01 therefore
+  appears after the 10:15 load and the 11:07 rebuild at the latest; trigger
+  the DAG to see it sooner.
+- **Rebuild by hand** (for example after a backfill older than 3 days):
+  `docker compose run --rm pipeline summaries --day 2026-12-20 --days 5`
+  rebuilds Dec 16–20.
+  It is safe at any time: one transaction, one rebuild at a time.
+- **A panel shows an error.** Run its SQL in `psql` as the role:
+  `SET ROLE dashboard_reader;` and paste the query (with dates in place of
+  `$__timeFilter`). `permission denied` means a table was added without a
+  `GRANT` (on purpose: new tables are invisible to the dashboard until
+  granted in a migration).
+- **"password authentication failed for dashboard_reader".**
+  `DASHBOARD_DB_PASSWORD` changed in `.env`. Run `docker compose up -d`:
+  `pipeline-migrate` sets the new password, and Grafana reads it at start.
+- **A suspicious finding.** `brute_force_user` names an account; with
+  *Then logged in = YES*, treat the account as compromised (reset its
+  password in Keycloak, check its sessions). `password_spray_ip` names a
+  hashed IP; find the attempts with
+  `SELECT event_time, username, error FROM fact_auth_events WHERE ip_hash = '<hash>' AND event_date = '<day>';`.
+  All data here is synthetic; the steps are what you would do for real.
+
 ## BigQuery (optional)
 BigQuery holds a copy of `fact_auth_events`, one partition per day (ADR 0026).
 Without `BIGQUERY_PROJECT`, the task `sync_bigquery` shows as *skipped*, which
@@ -166,11 +197,11 @@ is normal.
    Compose mounts the same file into Airflow). Then `docker compose up -d`.
 6. The next 15-minute run creates the dataset and table and copies every day
    with rows in the last `BIGQUERY_SYNC_LOOKBACK_DAYS` (30). Or start it now:
-   `docker compose exec airflow-scheduler python -m pipeline bigquery-sync`.
+   `docker compose run --rm pipeline bigquery-sync`.
    If it fails with a 403 on the dataset, create the dataset `auth_events`
    yourself in the console (location US) and run it again.
-7. Check: `docker compose exec airflow-scheduler python -m pipeline
-   bigquery-check --start-date <first day> --end-date <today>`. It prints one
+7. Check: `docker compose run --rm pipeline bigquery-check
+   --start-date <first day> --end-date <today>`. It prints one
    line per day with both counts and exits 1 if any day differs.
 8. Save the output of steps 6 and 7 (with date, machine and data volume) in a
    new `bench/results/<date>-m6-bigquery-real/` folder. Until then, the docs
