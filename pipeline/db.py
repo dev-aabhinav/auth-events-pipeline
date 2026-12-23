@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from psycopg import sql
 
 from pipeline.config import Settings
 
@@ -61,3 +62,22 @@ def migrate(conn: psycopg.Connection[tuple[object, ...]], sql_dir: Path = SQL_DI
                 conn.execute("INSERT INTO schema_migrations (version) VALUES (%s)", (path.name,))
             applied_now.append(path.name)
     return applied_now
+
+
+DASHBOARD_ROLE = "dashboard_reader"  # created by migration 005
+
+
+def set_dashboard_password(
+    conn: psycopg.Connection[Any], password: str, role: str = DASHBOARD_ROLE
+) -> None:
+    """Give the read-only dashboard role its password (idempotent).
+
+    `ALTER ROLE ... PASSWORD` can't take a bind parameter, so the password is
+    quoted client-side by psycopg (`sql.Literal`), never pasted into a string.
+    PostgreSQL stores it as a SCRAM hash.
+    """
+    if not password:
+        raise ValueError("empty password")
+    conn.execute(
+        sql.SQL("ALTER ROLE {} PASSWORD {}").format(sql.Identifier(role), sql.Literal(password))
+    )

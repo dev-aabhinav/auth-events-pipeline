@@ -72,6 +72,14 @@ def test_secrets_never_appear_in_repr() -> None:
         assert secret not in text
 
 
+def test_dashboard_password_is_optional_and_hidden() -> None:
+    # Optional: only `migrate` uses it, to set the read-only role's password.
+    assert load_settings(SECRETS).dashboard_db_password == ""
+    settings = load_settings({**SECRETS, "DASHBOARD_DB_PASSWORD": "dash-secret-1"})
+    assert settings.dashboard_db_password == "dash-secret-1"
+    assert "dash-secret-1" not in repr(settings)
+
+
 def test_bigquery_needs_both_project_and_key_path() -> None:
     only_project = load_settings({**SECRETS, "BIGQUERY_PROJECT": "my-project"})
     assert only_project.bigquery_enabled is False

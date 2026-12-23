@@ -37,6 +37,9 @@ class Settings:
     warehouse_user: str = "pipeline"
     warehouse_password: str = field(default="", repr=False)
     ip_hash_key: str = field(default="", repr=False)
+    # Password for the read-only `dashboard_reader` role (Grafana). Optional:
+    # without it the role exists but cannot log in (ADR 0027).
+    dashboard_db_password: str = field(default="", repr=False)
     extract_overlap_minutes: int = 10
     extract_page_size: int = 100
     http_timeout_seconds: int = 10
@@ -111,6 +114,7 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         warehouse_user=env.get("WAREHOUSE_USER", "pipeline"),
         warehouse_password=env["WAREHOUSE_PASSWORD"],
         ip_hash_key=env["IP_HASH_KEY"],
+        dashboard_db_password=env.get("DASHBOARD_DB_PASSWORD", ""),
         # 0 is allowed (no overlap) so tests can show what goes wrong without it.
         extract_overlap_minutes=_int(env, "EXTRACT_OVERLAP_MINUTES", 10, minimum=0),
         extract_page_size=_int(env, "EXTRACT_PAGE_SIZE", 100, minimum=1),

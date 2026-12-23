@@ -10,5 +10,9 @@ in `schema_migrations`.
 | `002_quarantine.sql` | `quarantine_events` (events that failed validation) |
 | `003_fact_and_runs.sql` | `fact_auth_events` (partitioned by day, default partition, indexes), `pipeline_runs` |
 | `004_bigquery_sync_state.sql` | `bigquery_sync_state` (which version of each day was copied to BigQuery) |
- Never edit a migration that has been applied: add a new
-file. BigQuery SQL is in `sql/bigquery/` (it is not a migration).
+| `005_summaries.sql` | The four summary tables (`summary_logins_hourly`, `summary_user_failures_daily`, `summary_admin_actions_daily`, `suspicious_activity`) and the read-only role `dashboard_reader` with its grants |
+
+Never edit a migration that has been applied: add a new
+file. Not migrations: `sql/summaries/` holds one `INSERT ... SELECT` per summary
+table, run by `pipeline/summaries.py` on every rebuild; `sql/bigquery/` holds
+BigQuery SQL.
