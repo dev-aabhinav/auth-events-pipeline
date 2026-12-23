@@ -46,4 +46,21 @@ jobs:
         # Integration tests (-m integration) need the Docker stack and run locally.
         run: pytest -v
 
-  # The DAG import test job is added in M5, when the DAGs exist.
+  # DAG integrity: parse dags/ inside the real Airflow image (the one Compose
+  # runs) and check schedules, retries and alerting. Catches import errors and
+  # a wrong timetable before they reach the scheduler.
+  dags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the Airflow image
+        run: docker build -f deploy/airflow/Dockerfile -t auth-events-pipeline-airflow:ci .
+
+      - name: DAG integrity tests (inside the image)
+        # pytest is installed only for this throwaway container, not in the image.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e PYTHONPATH=/repo/dags \
+            auth-events-pipeline-airflow:ci \
+            bash -c "pip install -q pytest==9.2.0 && python -m pytest -p no:cacheprovider -v tests/dags"
