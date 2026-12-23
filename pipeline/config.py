@@ -45,6 +45,15 @@ class Settings:
     extract_initial_lookback_hours: int = 24
     bigquery_project: str = ""
     bigquery_dataset: str = "auth_events"
+    # Where the dataset lives; cannot be changed after it is created.
+    bigquery_location: str = "US"
+    # Days (counted back from today) the sync checks for changes. Older days
+    # are copied only on request (bigquery-sync --start-date). The sandbox
+    # deletes partitions after 60 days anyway (ADR 0026).
+    bigquery_sync_lookback_days: int = 30
+    # Hard cap on the bytes one BigQuery query may bill; a query that would
+    # scan more fails instead of costing money. Only bigquery-check queries.
+    bigquery_max_bytes_billed: int = 100 * 1024**2
     google_application_credentials: str = ""
 
     @property
@@ -110,5 +119,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         extract_initial_lookback_hours=_int(env, "EXTRACT_INITIAL_LOOKBACK_HOURS", 24, minimum=1),
         bigquery_project=env.get("BIGQUERY_PROJECT", "").strip(),
         bigquery_dataset=env.get("BIGQUERY_DATASET", "auth_events"),
+        bigquery_location=env.get("BIGQUERY_LOCATION", "US").strip() or "US",
+        bigquery_sync_lookback_days=_int(env, "BIGQUERY_SYNC_LOOKBACK_DAYS", 30, minimum=1),
+        bigquery_max_bytes_billed=_int(
+            env, "BIGQUERY_MAX_BYTES_BILLED", 100 * 1024**2, minimum=10 * 1024**2
+        ),
         google_application_credentials=env.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip(),
     )

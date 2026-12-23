@@ -19,6 +19,9 @@ dependencies = [
     "requests>=2.32,<3",       # HTTP client for the Keycloak Admin API
     "psycopg[binary]>=3.2,<4", # PostgreSQL driver (version 3 of psycopg)
     "pandas>=3.0,<4",          # transform and validation (ADR 0005)
+    # Optional BigQuery copy (ADR 0026). Installed always: it is small enough,
+    # already in the Airflow image (3.47.1), and keeps one install command.
+    "google-cloud-bigquery>=3.30,<4",
 ]
 
 [project.optional-dependencies]
