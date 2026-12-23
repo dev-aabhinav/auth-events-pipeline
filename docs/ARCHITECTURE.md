@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **updated in M5** (source, simulator, extract, transform, load and Airflow scheduling built and verified; BigQuery, summaries and dashboard still design). Each section is updated in the milestone that
+Status: **updated in M6** (source, simulator, extract, transform, load, Airflow scheduling and the BigQuery copy built and verified; the BigQuery side only against a fake client so far; summaries and dashboard still design). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -39,13 +39,15 @@ flowchart LR
         SUM[(daily summaries +<br/>suspicious_activity)]
     end
 
-    BQ[(BigQuery<br/>partitioned + clustered<br/>optional)]
+    BQ[(BigQuery copy<br/>partitioned + clustered<br/>optional, sandbox)]
+    SYNC[(bigquery_sync_state<br/>fingerprint per day)]
     GF[Grafana<br/>provisioned dashboards]
 
     KC -->|Admin REST API<br/>service-account token| D1
     D1 --> RAW & FACT & Q & ST & RUNS
     DM --> RAW & FACT & Q
-    D1 -.->|only if credentials set| BQ
+    D1 -.->|sync_bigquery: changed days,<br/>only if a project is set| BQ
+    D1 -.-> SYNC
     D2 --> SUM
     FACT --> D2
     FACT & SUM & RUNS & Q --> GF
@@ -62,6 +64,7 @@ flowchart LR
 | Validate + quarantine | Bad rows set aside with a reason | The "check later" tray |
 | Idempotent load | Upsert keyed by event key | Copying a page twice never makes two entries |
 | Daily partitions | One partition per event date | One register book per day |
+| BigQuery copy | Changed days re-copied whole, one partition each | A photocopy of each changed register book, replacing the old photocopy |
 | DAG 2 | Daily summaries, lookback recompute | The warden's daily report |
 
 ## 3. DAG 1: `auth_events_incremental` (every 15 minutes, built in M5)
@@ -70,9 +73,11 @@ flowchart LR
 flowchart LR
     T["CronDataIntervalTimetable<br/>*/15 * * * * UTC<br/>run at 10:45 owns [10:30, 10:45)"] --> E
     E["extract<br/>start_run, extract both streams,<br/>land raw pages"] -->|"XCom: counts only"| L
-    L["load<br/>user lookup, transform, validate,<br/>quarantine, upsert + watermark<br/>(one transaction), finish_run"]
+    L["load<br/>user lookup, transform, validate,<br/>quarantine, upsert + watermark<br/>(one transaction), finish_run"] --> B
+    B["sync_bigquery (M6)<br/>copy changed days;<br/>skipped without a project"]
     E -. final failure .-> A[alert: log line + optional webhook]
     L -. final failure .-> A
+    B -. final failure .-> A
 ```
 
 Each Airflow run owns a **data interval** `[start, end)`. Airflow 3 gives a
@@ -104,6 +109,26 @@ events later than the overlap), `health_check` (watermarks less than 1 hour
 behind, default partition empty; raises and alerts otherwise) and `retention`
 (delete `raw_events` and `quarantine_events` older than 30 days, ADR 0020).
 
+### BigQuery copy (built in M6, ADR 0026)
+PostgreSQL is the source of truth; BigQuery holds a copy, one partition per
+day. The free sandbox allows no DML (so no MERGE), so each changed day is
+replaced whole by a load job.
+
+```mermaid
+flowchart LR
+    F[(fact_auth_events)] -->|"fingerprint per day:<br/>md5(event_key, updated_at)"| CD{differs from<br/>bigquery_sync_state?}
+    CD -->|no| SKIP[nothing to do]
+    CD -->|yes| EX["export_day<br/>rows + fingerprint,<br/>one REPEATABLE READ snapshot"]
+    EX --> NJ[NDJSON] --> LJ["load job → table$YYYYMMDD<br/>WRITE_TRUNCATE (replace partition)"]
+    LJ -->|"output_rows = rows sent"| REC[record fingerprint<br/>in bigquery_sync_state]
+    LJ -.->|fails| RETRY[state unchanged:<br/>next sync copies the day again]
+```
+
+The days checked are the last `BIGQUERY_SYNC_LOOKBACK_DAYS` (30). Late
+events, backfills and repairs change a day's fingerprint, so they reach
+BigQuery by the same path. One sync runs at a time (advisory lock
+`7_201_003`). The table requires a date filter in every query.
+
 ### Orchestration code map (M5)
 ```mermaid
 flowchart LR
@@ -115,6 +140,7 @@ flowchart LR
     SH --> AL[pipeline/alerts.py]
     OR --> RE[run_extract.py] & RP
     OR --> RU[runs.py<br/>start/resume/finish/fail_run]
+    DAG1 --> BS[pipeline/bigquery_sync.py<br/>M6: changed_days, export_day,<br/>load_day, record_sync]
 ```
 Only `dags/` imports Airflow; everything under `pipeline/` is unit-tested
 without it (ADR 0001).
@@ -378,7 +404,9 @@ each milestone builds them.
   partition per day, plus a default partition. Primary key
   `(event_date, event_key)`; PostgreSQL requires the partition column in unique
   keys of partitioned tables.
-- BigQuery: partitioned by `event_date`, clustered by `realm, event_type`.
+- BigQuery (built in M6): partitioned by `event_date` (DAY), clustered by
+  `realm, event_type`, partition filter required. Written one partition at a
+  time with `WRITE_TRUNCATE` load jobs (ADR 0026).
 
 ## 7. Planned decisions (ADR written when verified)
 IP privacy was decided in M3 (ADR 0020); the upsert policy in M4 (ADR 0022).

@@ -11,13 +11,16 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M5, Airflow runs the pipeline every 15 minutes.** Events are read
-> incrementally from Keycloak, landed raw, transformed (hashed IPs), validated
-> (failures quarantined with reasons) and upserted into a day-partitioned
-> PostgreSQL table, with the watermark moved in the same transaction. Airflow
-> 3.4 schedules it with retries, failure alerts and backfills, and a daily DAG
-> reconciles yesterday, checks health and applies 30-day retention. BigQuery,
-> summaries and the dashboard are next. See the roadmap.
+> Status: **M6, optional BigQuery copy.** Events are read incrementally from
+> Keycloak, landed raw, transformed (hashed IPs), validated (failures
+> quarantined with reasons) and upserted into a day-partitioned PostgreSQL
+> table, with the watermark moved in the same transaction. Airflow 3.4
+> schedules it with retries, failure alerts and backfills, and a daily DAG
+> reconciles yesterday, checks health and applies 30-day retention. When a
+> Google Cloud project is configured, every changed day is copied to a
+> partitioned, clustered BigQuery table (free sandbox, no billing). It is
+> tested against a fake BigQuery client; a run against real BigQuery is not
+> measured yet. Summaries and the dashboard are next. See the roadmap.
 
 ## What it will do
 - Extract user and admin events from Keycloak's Admin REST API every 15
@@ -28,7 +31,9 @@ through Keycloak's real endpoints. No real person's data is used.
 - Validate every row; failing rows go to a quarantine table with the reason.
 - Load idempotently: staging + `INSERT ... ON CONFLICT` into a day-partitioned
   PostgreSQL table, with the watermark advanced in the same transaction;
-  staging + `MERGE` into a partitioned, clustered BigQuery table.
+  optionally a copy in a partitioned, clustered BigQuery table, where each
+  changed day's partition is replaced by a load job (the free sandbox allows
+  no `MERGE`; ADR 0026).
 - Build daily summaries and a suspicious-activity table, recomputing a 3-day
   lookback so late events are reflected.
 
@@ -38,7 +43,7 @@ flowchart LR
     SIM[Simulator] --> KC[Keycloak]
     KC -->|Admin REST API| D1[Airflow DAG 1<br/>every 15 min]
     D1 --> PG[(PostgreSQL<br/>raw, fact, quarantine,<br/>state, run metrics)]
-    D1 -.->|optional| BQ[(BigQuery)]
+    D1 -.->|optional: changed days| BQ[(BigQuery copy)]
     PG --> D2[Airflow DAG 2<br/>daily summaries]
     D2 --> PG
     PG --> GF[Grafana]
@@ -97,6 +102,16 @@ pytest -m integration        # needs the stack running
 DAG integrity tests run inside the Airflow image (as CI does); the command is at
 the top of `tests/dags/test_dag_integrity.py`.
 
+Optional BigQuery copy (free sandbox, no billing account): create a project and
+a service-account key, save it as `secrets/gcp-key.json` (git-ignored), set
+`BIGQUERY_PROJECT` in `.env` and `docker compose up -d`. Steps and checks:
+[RUNBOOK, BigQuery](docs/RUNBOOK.md#bigquery-optional). Without it, the task
+`sync_bigquery` shows as skipped.
+```bash
+python -m pipeline bigquery-sync                     # copy changed days
+python -m pipeline bigquery-check --start-date 2026-12-19 --end-date 2026-12-23
+```
+
 ## Measured results
 Not measured yet. Every number here will come from a dated run recorded in
 [bench/results/](bench/README.md).
@@ -110,7 +125,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 | M3 | Transform and validate, quarantine | done |
 | M4 | PostgreSQL load, crash-injection tests | done |
 | M5 | Airflow DAG 1, backfill, retries and alerts, maintenance DAG, DAG import test | done |
-| M6 | BigQuery load (optional) | not started |
+| M6 | BigQuery copy (optional, sandbox), change detection per day | done (real BigQuery run not measured yet) |
 | M7 | Daily summaries and dashboard | not started |
 | M8 | Measurements | not started |
 | M9 | Final docs and demo | not started |
@@ -121,13 +136,14 @@ Not measured yet. Every number here will come from a dated run recorded in
 | `pipeline/` | Pipeline logic as a plain Python package (no Airflow imports) |
 | `dags/` | Thin Airflow DAG files (incremental, maintenance) and their shared helpers |
 | `simulator/` | Synthetic traffic generator (standard library only) |
-| `sql/` | Numbered PostgreSQL migrations (and, later, summary SQL) |
+| `sql/` | Numbered PostgreSQL migrations; `sql/bigquery/` BigQuery queries (and, later, summary SQL) |
 | `scripts/` | Developer tools (recording API fixtures) |
 | `tests/` | `unit/` (no network, recorded Keycloak fixtures), `integration/` (Docker stack), `dags/` (inside the Airflow image) |
 | `bench/` | Measurement scripts and dated raw results |
 | `deploy/` | Keycloak realm import, Dockerfiles, service configuration |
 | `docker-compose.yml` | The whole local stack |
 | `docs/` | Architecture, data model, data quality, idempotency and late data, runbook, ADRs |
+| `secrets/` | Not in git: your local service-account key (`gcp-key.json`) |
 
 ## License
 MIT, see [LICENSE](LICENSE).

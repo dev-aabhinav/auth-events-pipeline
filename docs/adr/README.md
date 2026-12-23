@@ -13,7 +13,7 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0005](0005-transform-with-pandas.md) | Pandas for transforms | Accepted |
 | [0006](0006-validation-custom-rules.md) | Custom Pandas validation rules + quarantine | Accepted (refined by 0021) |
 | [0007](0007-local-warehouse-postgresql.md) | PostgreSQL 18, declarative partitioning by day | Accepted |
-| [0008](0008-cloud-warehouse-bigquery.md) | BigQuery, partitioned + clustered, optional | Accepted (sandbox limits to verify in M6) |
+| [0008](0008-cloud-warehouse-bigquery.md) | BigQuery, partitioned + clustered, optional | Accepted (load method refined by 0026) |
 | [0009](0009-summary-tables-sql-in-airflow.md) | Summary tables as plain SQL run by Airflow | Accepted |
 | [0010](0010-dashboard-grafana.md) | Grafana with provisioned dashboards | Accepted |
 | [0011](0011-testing-strategy.md) | pytest: unit with recorded fixtures, integration on Docker | Accepted |
@@ -31,5 +31,6 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0023](0023-transactions-and-crash-safety.md) | Autocommit connections, explicit transaction blocks, one transaction per load | Accepted |
 | [0024](0024-airflow-deployment-and-dag-design.md) | Airflow image with `--no-deps`, env-var Connections, data-interval timetable, extract → load tasks, retries and alerts | Accepted |
 | [0025](0025-watermark-never-jumps-a-gap.md) | The watermark moves only forward and only from a contiguous window | Accepted (refines 0018) |
+| [0026](0026-bigquery-copy-by-day-partition.md) | BigQuery is a copy of PostgreSQL: changed days found by fingerprint, each replaced with a `WRITE_TRUNCATE` load job (sandbox: no DML) | Accepted (refines 0008) |
 
 Planned, written in the milestone where they can be verified: none open.

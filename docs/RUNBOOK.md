@@ -140,6 +140,68 @@ interval, so the task picks it like the CLI does. Its window still starts at
 the watermark minus the overlap, so it is harmless at any time. Tick the
 `backfill` param to read exactly that interval, ignoring the watermark.
 
+## BigQuery (optional)
+BigQuery holds a copy of `fact_auth_events`, one partition per day (ADR 0026).
+Without `BIGQUERY_PROJECT`, the task `sync_bigquery` shows as *skipped*, which
+is normal.
+
+### Connect the free sandbox (no billing account, nothing can be charged)
+1. Open the Google Cloud console's BigQuery page, sign in and create a
+   project. Without a billing account it runs in sandbox mode (a banner says
+   so). Note the **project ID** (lower case, e.g. `auth-events-demo-123`).
+2. IAM & Admin → Service accounts → *Create*, e.g. `auth-events-pipeline`.
+   Grant it, on the project, **BigQuery Data Editor** (create the dataset and
+   table, write data) and **BigQuery Job User** (run load and query jobs).
+3. The service account → Keys → *Add key* → JSON. Save the file as
+   `secrets/gcp-key.json` in the repo folder. `secrets/` is git-ignored;
+   check with `git status`, which must not list it. If key creation is
+   blocked, an organisation policy forbids keys; a personal account without
+   an organisation normally allows them.
+4. On Linux, the Airflow containers run as user 50000, so they must be able
+   to read the file: `chmod 755 secrets && chmod 644 secrets/gcp-key.json`.
+   That also makes it readable to other users of your machine; on a shared
+   machine, use a secrets backend instead.
+5. In `.env`: `BIGQUERY_PROJECT=<project id>` (keep
+   `GOOGLE_APPLICATION_CREDENTIALS=./secrets/gcp-key.json`, which the CLI uses;
+   Compose mounts the same file into Airflow). Then `docker compose up -d`.
+6. The next 15-minute run creates the dataset and table and copies every day
+   with rows in the last `BIGQUERY_SYNC_LOOKBACK_DAYS` (30). Or start it now:
+   `docker compose exec airflow-scheduler python -m pipeline bigquery-sync`.
+   If it fails with a 403 on the dataset, create the dataset `auth_events`
+   yourself in the console (location US) and run it again.
+7. Check: `docker compose exec airflow-scheduler python -m pipeline
+   bigquery-check --start-date <first day> --end-date <today>`. It prints one
+   line per day with both counts and exits 1 if any day differs.
+8. Save the output of steps 6 and 7 (with date, machine and data volume) in a
+   new `bench/results/<date>-m6-bigquery-real/` folder. Until then, the docs
+   say real BigQuery numbers are not measured yet.
+
+Cost: in the sandbox nothing is billable. If billing is enabled later, load
+jobs are still free, and `bigquery-check` refuses any query that would bill
+more than `BIGQUERY_MAX_BYTES_BILLED` (100 MiB).
+
+### Operating it
+- **`sync_bigquery` failed** (alert, red task). PostgreSQL is already loaded
+  and the watermark has moved; only the copy is behind. The failed day keeps
+  its old fingerprint in `bigquery_sync_state`, so the next run copies it
+  again. Look at the error first: a 403 means the service account lost a
+  role; `quotaExceeded` means too many load jobs on the table today (limit
+  1,500 per table per day).
+- **What was copied, and when:**
+  `SELECT event_date, row_count, synced_at, job_id FROM bigquery_sync_state
+   ORDER BY event_date DESC LIMIT 10;`
+- **Re-copy a range** (e.g. after the table was deleted):
+  `python -m pipeline bigquery-sync --start-date 2026-12-01 --end-date 2026-12-23`.
+  It runs one load job per day with rows.
+- **Sandbox expiry.** BigQuery deletes a table 60 days after it was created,
+  and a partition 60 days after its date. PostgreSQL still has everything; re-copy what you need
+  with the command above (only the last 60 days can be kept).
+- **New project or dataset.** `bigquery_sync_state` is per target table, so
+  the new target is filled from zero by the next sync (within the lookback).
+- **Querying it.** Every query must filter on `event_date` (the table
+  requires it), e.g. `WHERE event_date = '2026-12-23'`. That keeps the bytes
+  scanned, and so the cost, to the days asked for.
+
 ## Secrets
 All come from `.env` (never committed). After changing one, recreate the
 containers that use it: `docker compose up -d`. Changing `IP_HASH_KEY` changes

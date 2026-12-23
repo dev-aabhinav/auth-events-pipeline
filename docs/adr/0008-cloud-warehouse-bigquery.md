@@ -1,6 +1,6 @@
 # 0008: BigQuery as the optional cloud warehouse
 
-- Status: Accepted (sandbox limits to be verified in M6 before any use)
+- Status: Accepted; the load method is refined by [0026](0026-bigquery-copy-by-day-partition.md)
 - Date: 2026-12-19
 
 ## Context
@@ -22,6 +22,13 @@ Abhinav before anything that could cost money:
   fallback that avoids DML: rebuild the affected date partitions with a query job
   that writes to a partition with `WRITE_TRUNCATE`.
 - Current free-tier quotas for queries and storage.
+
+**M6 update (2026-12-23).** Verified: the sandbox does not allow DML (MERGE
+included) and expires tables and partitions after 60 days. Abhinav chose the
+sandbox (no billing). The load is therefore a `WRITE_TRUNCATE` load job per
+changed day partition, not staging + MERGE: see ADR 0026. Everything else
+here (BigQuery, day partitions, clustering by realm and event type, optional)
+stands.
 
 ## Alternatives considered
 - **Snowflake.** Rejected: trial credits expire after a fixed period; no lasting

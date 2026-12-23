@@ -55,6 +55,9 @@ sequenceDiagram
 | Keycloak down for a while | Runs fail and are recorded as failed; the watermark stays; the next successful run's window starts at the old watermark and refills the gap | ADR 0018; `test_scheduled_run_reads_from_watermark_minus_overlap` |
 | Failed run retried with the same run id | `pipeline_runs.attempt` increments; status ends `success` | `test_run_pipeline_records_failures_retries_and_success` |
 | Invalid events in a window | Quarantined with reasons; good events load; watermark still moves | `test_quarantined_events_are_not_loaded_but_the_watermark_still_moves` |
+| BigQuery copy of the same day twice (M6) | One copy: the load job replaces the partition (`WRITE_TRUNCATE`); an unchanged day isn't sent at all | `test_first_sync_copies_every_day_and_a_second_sync_copies_nothing`, `test_load_day_twice_still_holds_one_copy` |
+| BigQuery load job fails | Fingerprint not recorded; the next sync copies the day again; days before it stay done | `test_a_failed_load_is_retried_by_the_next_sync` |
+| Late event or backfill changes an already-copied day | Its fingerprint changes; only that day is copied again | `test_only_changed_days_are_copied_again` |
 
 Each crash test was also run against a deliberately broken load (rows and
 watermark in two transactions); the `watermark_moved` cases failed, as they
@@ -71,6 +74,10 @@ transaction commits (ADR 0015), so this is normal, usually by milliseconds.
 | More than the overlap | Not by scheduled runs. The daily `reconcile_previous_day` task (M5) re-reads the whole previous UTC day as a backfill and inserts what was missed, idempotently; any other range: a backfill (RUNBOOK.md) |
 | More than 7 days | Never: Keycloak has deleted it (event expiry, ADR 0015) |
 
+BigQuery follows by itself: any change to a day (late event, reconciliation,
+backfill) changes the day's fingerprint, and the next sync copies that day
+again, as long as it is within `BIGQUERY_SYNC_LOOKBACK_DAYS` (30) (ADR 0026).
+
 Summaries recompute a 3-day lookback (M7) so late events are reflected in
 daily numbers.
 
@@ -83,7 +90,10 @@ Two loads at once (an overlapping backfill and a scheduled run):
 - `INSERT … ON CONFLICT` is safe for concurrent inserts of the same key (one
   waits for the other, then updates or skips);
 - the watermark update keeps the larger end and refuses a window that starts after the stored value (ADR 0025);
-- each session has its own temporary staging table.
+- each session has its own temporary staging table;
+- BigQuery syncs are serialised by a session advisory lock (`7_201_003`): two
+  overlapping syncs could otherwise record a newer fingerprint for an older
+  copy (`test_only_one_sync_at_a_time`).
 
 ## Evidence from a real run
 `bench/results/2026-12-21-m4-load-cli/`: the first run inserted 1,888 events;
@@ -97,3 +107,8 @@ times (a bug), then succeeded on try 4 after the fix; an
 `airflow backfill create` over already-loaded intervals gave 0 inserted and
 1,768 unchanged, with the watermark untouched; and a backfill of the gap left
 by the ADR 0025 bug inserted 866 events.
+
+`bench/results/2026-12-23-m6-bigquery/` (BigQuery copy, against a fake
+BigQuery client): the live warehouse's 8,284 rows over 4 days were copied
+with per-day counts equal to PostgreSQL and no duplicate keys, and a second
+sync copied nothing. Real BigQuery: not measured yet.

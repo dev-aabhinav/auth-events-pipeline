@@ -132,3 +132,37 @@ run's status and error survive the rollback.
 | `watermarks` | jsonb | Per stream, after the run |
 | `step_seconds` | jsonb | `{"extract": .., "transform": .., "load": ..}` (single-run timings, not benchmarks) |
 | `error` | text | `ExceptionType: message` of a failed attempt |
+
+## `bigquery_sync_state` (migration 004, M6)
+What has been copied to BigQuery, per target table and day (ADR 0026). Written
+by `pipeline/bigquery_sync.py` only after a load job succeeded.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `target_table` | text, PK part | `project.dataset.fact_auth_events`; a new target starts from zero |
+| `event_date` | date, PK part | The day, which is the BigQuery partition |
+| `fingerprint` | text | md5 over the day's `(event_key, updated_at)` in key order, as copied |
+| `row_count` | integer ≥ 0 | Rows copied |
+| `job_id` | text | BigQuery load job that wrote the partition |
+| `synced_at` | timestamptz | When the copy was recorded |
+
+A day is copied again when the fingerprint of its rows in `fact_auth_events`
+differs from the one stored here.
+
+## BigQuery: `fact_auth_events` (optional copy, M6)
+Created by `ensure_table` in `pipeline/bigquery_sync.py`, not by a migration.
+
+- **Columns:** the same names as the PostgreSQL table, in `FACT_COLUMNS`
+  order, then `loaded_at` and `updated_at`.
+  - Types: `date` → DATE, `timestamptz` → TIMESTAMP (UTC), `text` → STRING.
+  - `jsonb` → STRING holding JSON text with sorted keys (`details`); read it
+    with `JSON_VALUE(details, '$.key')`.
+  - Nullability matches PostgreSQL (NOT NULL → REQUIRED). A test compares
+    this against PostgreSQL's catalogue.
+- **Partitioned** by `event_date` (DAY), **clustered** by `realm, event_type`.
+  Every query must filter on `event_date` (`require_partition_filter`).
+- **Written** one whole partition at a time (`WRITE_TRUNCATE` load job). There
+  is no primary key in BigQuery; a day is never appended to, so a key appears
+  once.
+- **Sandbox:** tables expire 60 days after creation, and partitions 60 days
+  after their date.
