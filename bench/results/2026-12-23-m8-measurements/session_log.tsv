@@ -1,0 +1,11 @@
+started_utc	finished_utc	mode	seed	output
+2026-12-23T12:50:00Z	2026-12-23T13:00:01Z	spike	100	{"admin_create_user": 2, "admin_enable_user": 2, "admin_revoke_role": 1, "login_failed": 372, "login_ok": 1737, "login_rejected": 135, "logout": 857, "refresh": 1766, "run": "spike", "seconds": 600.1}
+2026-12-23T13:20:00Z	2026-12-23T13:21:00Z	brute-force	200	{"login_failed": 40, "run": "brute-force", "seconds": 59.0}
+2026-12-23T13:50:00Z	2026-12-23T14:00:02Z	spike	101	{"admin_create_user": 1, "admin_enable_user": 1, "admin_update_user": 2, "login_failed": 346, "login_ok": 1798, "login_rejected": 119, "logout": 900, "refresh": 1847, "run": "spike", "seconds": 600.4}
+2026-12-23T14:20:00Z	2026-12-23T14:21:01Z	brute-force	201	{"login_failed": 40, "login_rejected": 1, "run": "brute-force", "seconds": 60.0}
+2026-12-23T14:35:00Z	2026-12-23T14:36:53Z	spray	300	{"login_failed": 15, "run": "spray", "seconds": 112.3}
+2026-12-23T14:50:00Z	2026-12-23T15:00:02Z	spike	102	{"login_failed": 326, "login_ok": 1689, "login_rejected": 161, "logout": 851, "refresh": 1655, "run": "spike", "seconds": 600.6}
+2026-12-23T15:20:00Z	2026-12-23T15:21:01Z	brute-force	202	{"login_failed": 40, "run": "brute-force", "seconds": 59.6}
+2026-12-23T15:50:00Z	2026-12-23T16:00:02Z	spike	103	{"admin_update_user": 1, "login_failed": 324, "login_ok": 1771, "login_rejected": 161, "logout": 899, "refresh": 1779, "run": "spike", "seconds": 600.8}
+2026-12-23T16:20:00Z	2026-12-23T16:21:02Z	brute-force	203	{"login_failed": 40, "login_ok": 1, "run": "brute-force", "seconds": 60.0}
+session end	2026-12-23T16:45:00Z

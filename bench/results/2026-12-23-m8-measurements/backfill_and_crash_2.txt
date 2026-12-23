@@ -1,0 +1,57 @@
+# M8 backfill bench at 2026-12-23T12:42:49+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+
+## 1. backfill into an empty database, one run per UTC day
+run_id	seconds	extracted	inserted	updated	unchanged	quarantined	steps
+m8-backfill-20261219	0.357	1482	1482	0	0	0	{'extract': 0.186, 'transform': 0.087, 'load': 0.063}
+m8-backfill-20261220	0.265	984	984	0	0	0	{'extract': 0.123, 'transform': 0.075, 'load': 0.052}
+m8-backfill-20261221	0.482	2370	2370	0	0	0	{'extract': 0.269, 'transform': 0.102, 'load': 0.094}
+m8-backfill-20261222	0.065	0	0	0	0	0	{'extract': 0.015, 'transform': 0.028, 'load': 0.008}
+m8-backfill-20261223	1.142	6969	6969	0	0	0	{'extract': 0.659, 'transform': 0.243, 'load': 0.223}
+TOTAL backfill: 11805 events in 2.31 s (5108 events/s); inserted 11805, unchanged 0, quarantined 0
+
+## 2. reconcile against Keycloak
+# reconcile warehouse_bench against Keycloak realm 'demo'
+# events in [2026-12-19T00:00:00+00:00, 2026-12-23T12:30:00+00:00)
+# at 2026-12-23T12:42:52+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+stream	day	keycloak	loaded	quarantined	duplicates	missing	extra
+admin	2026-12-19	86	86	0	0	0	0
+admin	2026-12-20	8	8	0	0	0	0
+admin	2026-12-21	19	19	0	0	0	0
+admin	2026-12-23	49	49	0	0	0	0
+user	2026-12-19	1396	1396	0	0	0	0
+user	2026-12-20	976	976	0	0	0	0
+user	2026-12-21	2351	2351	0	0	0	0
+user	2026-12-23	6920	6920	0	0	0	0
+total		11805	11805	0	0	0	0
+RESULT: OK
+
+## 3. the same backfill again
+run_id	seconds	extracted	inserted	updated	unchanged	quarantined	steps
+m8-again-20261219	0.276	1482	0	0	1482	0	{'extract': 0.151, 'transform': 0.07, 'load': 0.041}
+m8-again-20261220	0.240	984	0	0	984	0	{'extract': 0.111, 'transform': 0.069, 'load': 0.047}
+m8-again-20261221	0.450	2370	0	0	2370	0	{'extract': 0.243, 'transform': 0.116, 'load': 0.077}
+m8-again-20261222	0.075	0	0	0	0	0	{'extract': 0.017, 'transform': 0.037, 'load': 0.008}
+m8-again-20261223	1.199	6969	0	0	6969	0	{'extract': 0.708, 'transform': 0.309, 'load': 0.163}
+TOTAL again: 11805 events in 2.24 s (5272 events/s); inserted 0, unchanged 11805, quarantined 0
+fact rows 11805, distinct keys 11805, duplicates 0
+
+## 4. crash at every load checkpoint, then load
+extracted 6586 events, window 2026-12-22T10:20:00+00:00 .. 2026-12-23T10:30:00+00:00
+before: fact rows, distinct keys, watermarks, staging tables = (0, 0, '{}', 0)
+killed at partitions_created: exit 9; after = (0, 0, '{}', 0); nothing kept
+killed at staged: exit 9; after = (0, 0, '{}', 0); nothing kept
+killed at upserted: exit 9; after = (0, 0, '{}', 0); nothing kept
+killed at watermark_moved: exit 9; after = (0, 0, '{}', 0); nothing kept
+load after the crashes: LoadCounts(staged=6586, inserted=6586, updated=0, unchanged=0)
+load once more: LoadCounts(staged=6586, inserted=0, updated=0, unchanged=6586)
+final: fact rows, distinct keys, watermarks, staging tables = (6586, 6586, '{ "admin" : "2026-12-23T10:30:00+00:00", "user" : "2026-12-23T10:30:00+00:00" }', 0)
+# reconcile warehouse_crash against Keycloak realm 'demo'
+# events in [2026-12-22T10:20:00+00:00, 2026-12-23T10:30:00+00:00)
+# at 2026-12-23T12:43:00+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+stream	day	keycloak	loaded	quarantined	duplicates	missing	extra
+admin	2026-12-23	46	46	0	0	0	0
+user	2026-12-23	6540	6540	0	0	0	0
+total		6586	6586	0	0	0	0
+RESULT: OK
+
+RESULT: OK

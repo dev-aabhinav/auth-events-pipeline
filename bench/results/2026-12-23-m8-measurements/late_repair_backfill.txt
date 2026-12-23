@@ -1,0 +1,6 @@
+$ docker compose run --rm pipeline run --backfill --start 2026-12-23T12:30:00Z --end 2026-12-23T12:45:00Z --run-id m8-late-b
+{"run_id": "m8-late-b", "attempt": 1, "events_extracted": 616, "rows_inserted": 5, "rows_updated": 0, "rows_unchanged": 611, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-23T13:15:00+00:00", "user": "2026-12-23T13:15:00+00:00"}, "step_seconds": {"extract": 0.087, "transform": 0.264, "load": 0.034}}
+$ docker compose run --rm pipeline run --backfill --start 2026-12-21T09:00:00Z --end 2026-12-21T10:00:00Z --run-id m8-late-c
+{"run_id": "m8-late-c", "attempt": 1, "events_extracted": 1262, "rows_inserted": 5, "rows_updated": 0, "rows_unchanged": 1257, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-23T13:15:00+00:00", "user": "2026-12-23T13:15:00+00:00"}, "step_seconds": {"extract": 0.159, "transform": 0.122, "load": 0.074}}
+$ docker compose run --rm pipeline run --backfill --start 2026-12-19T22:00:00Z --end 2026-12-19T23:00:00Z --run-id m8-late-d
+{"run_id": "m8-late-d", "attempt": 1, "events_extracted": 1211, "rows_inserted": 5, "rows_updated": 0, "rows_unchanged": 1206, "rows_quarantined": 0, "watermarks": {"admin": "2026-12-23T13:15:00+00:00", "user": "2026-12-23T13:15:00+00:00"}, "step_seconds": {"extract": 0.128, "transform": 0.099, "load": 0.045}}

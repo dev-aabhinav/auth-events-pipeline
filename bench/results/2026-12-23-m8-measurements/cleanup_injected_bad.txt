@@ -1,0 +1,7 @@
+# 2026-12-23T16:55:07Z cleanup after the measurements: remove the 50 injected known-bad events
+# (ids from injected_bad.json) from Keycloak's event tables. They are not events Keycloak
+# produced, and the M1 API test (test_admin_events_carry_representation_without_passwords)
+# checks that Keycloak's own admin events always carry an actor. The late events are valid and stay.
+# The quarantine rows stay as the record of what the pipeline did.
+DELETE 40
+DELETE 10

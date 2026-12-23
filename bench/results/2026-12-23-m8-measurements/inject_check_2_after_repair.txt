@@ -1,0 +1,36 @@
+case	injected	loaded	quarantined_as_expected	quarantine_rows	neither	first_loaded_at
+invalid_ip	5	0	5	5	0	-
+missing_user_id	5	0	5	5	0	-
+invalid_user_id	5	0	5	5	0	-
+missing_session_id	5	0	5	5	0	-
+error_without_code	5	0	5	5	0	-
+missing_client_id	5	0	5	5	0	-
+unknown_event_type	5	0	5	5	0	-
+two_problems	5	0	5	5	0	-
+missing_actor	5	0	5	5	0	-
+unknown_admin_operation	5	0	5	5	0	-
+a_inside_overlap	5	5	0	0	0	2026-12-23T13:15:03+00:00
+b_outside_overlap	5	5	0	0	0	2026-12-23T13:17:42+00:00
+c_older_day_in_lookback	5	5	0	0	0	2026-12-23T13:17:44+00:00
+d_older_day_outside_lookback	5	5	0	0	0	2026-12-23T13:17:46+00:00
+  a_inside_overlap user:8b1f3d63 event 12:58:00 loaded 2026-12-23T13:15:03+00:00 by scheduled__2026-12-23T13:15:00+00:00 (after 17.1 min)
+  a_inside_overlap user:5f421a4b event 12:58:01 loaded 2026-12-23T13:15:03+00:00 by scheduled__2026-12-23T13:15:00+00:00 (after 17.0 min)
+  a_inside_overlap user:9c8f54b9 event 12:58:02 loaded 2026-12-23T13:15:03+00:00 by scheduled__2026-12-23T13:15:00+00:00 (after 17.0 min)
+  a_inside_overlap user:b1d2a1ab event 12:58:03 loaded 2026-12-23T13:15:03+00:00 by scheduled__2026-12-23T13:15:00+00:00 (after 17.0 min)
+  a_inside_overlap user:83ecd4a3 event 12:58:04 loaded 2026-12-23T13:15:03+00:00 by scheduled__2026-12-23T13:15:00+00:00 (after 17.0 min)
+  b_outside_overlap user:c3b9dcbe event 12:37:00 loaded 2026-12-23T13:17:42+00:00 by m8-late-b (after 40.7 min)
+  b_outside_overlap user:d2e72e9c event 12:37:01 loaded 2026-12-23T13:17:42+00:00 by m8-late-b (after 40.7 min)
+  b_outside_overlap user:419b5592 event 12:37:02 loaded 2026-12-23T13:17:42+00:00 by m8-late-b (after 40.7 min)
+  b_outside_overlap user:e9c46637 event 12:37:03 loaded 2026-12-23T13:17:42+00:00 by m8-late-b (after 40.7 min)
+  b_outside_overlap user:f5870b1e event 12:37:04 loaded 2026-12-23T13:17:42+00:00 by m8-late-b (after 40.6 min)
+  c_older_day_in_lookback user:c7f5c87c event 09:20:00 loaded 2026-12-23T13:17:44+00:00 by m8-late-c (after 3117.7 min)
+  c_older_day_in_lookback user:de0cc33f event 09:20:01 loaded 2026-12-23T13:17:44+00:00 by m8-late-c (after 3117.7 min)
+  c_older_day_in_lookback user:d55e337a event 09:20:02 loaded 2026-12-23T13:17:44+00:00 by m8-late-c (after 3117.7 min)
+  c_older_day_in_lookback user:3bd5f75b event 09:20:03 loaded 2026-12-23T13:17:44+00:00 by m8-late-c (after 3117.7 min)
+  c_older_day_in_lookback user:f7518306 event 09:20:04 loaded 2026-12-23T13:17:44+00:00 by m8-late-c (after 3117.7 min)
+  d_older_day_outside_lookback user:3a0527be event 22:20:00 loaded 2026-12-23T13:17:46+00:00 by m8-late-d (after 5217.8 min)
+  d_older_day_outside_lookback user:bb72cfe7 event 22:20:01 loaded 2026-12-23T13:17:46+00:00 by m8-late-d (after 5217.8 min)
+  d_older_day_outside_lookback user:9a2a5ccc event 22:20:02 loaded 2026-12-23T13:17:46+00:00 by m8-late-d (after 5217.7 min)
+  d_older_day_outside_lookback user:a76c6b2d event 22:20:03 loaded 2026-12-23T13:17:46+00:00 by m8-late-d (after 5217.7 min)
+  d_older_day_outside_lookback user:cc1df4f6 event 22:20:04 loaded 2026-12-23T13:17:46+00:00 by m8-late-d (after 5217.7 min)
+RESULT: OK

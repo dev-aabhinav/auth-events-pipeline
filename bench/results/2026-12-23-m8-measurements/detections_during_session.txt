@@ -1,0 +1,13 @@
+$ docker compose run --rm pipeline summaries   # 2026-12-23T16:48:21Z, so the last hour is included
+{"first_day": "2026-12-21", "last_day": "2026-12-23", "rows": {"summary_logins_hourly": 13, "summary_user_failures_daily": 183, "summary_admin_actions_daily": 26, "suspicious_activity": 30}, "seconds": 0.202}
+
+# findings with first_seen inside the session (12:45-16:45 UTC); scenario times are in session_log.tsv
+       rule        | subject_type |    username    | first_seen_utc | last_seen_utc | failures | peak | distinct_users | distinct_ips | succeeded_after 
+-------------------+--------------+----------------+----------------+---------------+----------+------+----------------+--------------+-----------------
+ brute_force_user  | user         | ananya.bose82  | 12:50:25       | 16:41:28      |       33 |   12 |              1 |            2 | t
+ brute_force_user  | user         | kabir.gupta36  | 12:50:49       | 16:29:32      |       38 |   12 |              1 |            2 | t
+ brute_force_user  | user         | riya.rao28     | 12:53:49       | 16:19:22      |       74 |   41 |              1 |            4 | t
+ brute_force_user  | user         | nisha.sharma72 | 12:56:55       | 16:40:29      |       31 |   10 |              1 |            2 | t
+ password_spray_ip | ip           |                | 14:35:01       | 14:36:37      |       12 |   12 |             12 |            1 | f
+(5 rows)
+

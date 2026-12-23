@@ -1,0 +1,47 @@
+{
+  "inserted_at": "2026-12-23T13:02:35.083064+00:00",
+  "command": [
+    "late",
+    "--label",
+    "a_inside_overlap",
+    "--at",
+    "2026-12-23T12:58:00+00:00",
+    "--count",
+    "5",
+    "--out",
+    "bench/results/2026-12-23-m8-measurements/injected_late_a_inside_overlap.json"
+  ],
+  "events": [
+    {
+      "key": "user:8b1f3d63-1797-4710-b415-6f53f2aa4c59",
+      "case": "a_inside_overlap",
+      "expected": [],
+      "event_time": "2026-12-23T12:58:00+00:00"
+    },
+    {
+      "key": "user:5f421a4b-4ba6-46ab-b236-a04685b9457b",
+      "case": "a_inside_overlap",
+      "expected": [],
+      "event_time": "2026-12-23T12:58:01+00:00"
+    },
+    {
+      "key": "user:9c8f54b9-bf49-42a4-bd65-af11d056b42d",
+      "case": "a_inside_overlap",
+      "expected": [],
+      "event_time": "2026-12-23T12:58:02+00:00"
+    },
+    {
+      "key": "user:b1d2a1ab-cb63-4347-ba07-d102e5228f8a",
+      "case": "a_inside_overlap",
+      "expected": [],
+      "event_time": "2026-12-23T12:58:03+00:00"
+    },
+    {
+      "key": "user:83ecd4a3-6d37-494c-b5a3-eff52c320f54",
+      "case": "a_inside_overlap",
+      "expected": [],
+      "event_time": "2026-12-23T12:58:04+00:00"
+    }
+  ],
+  "not_injectable": {}
+}

@@ -1,0 +1,47 @@
+$ .venv/bin/python -m pytest -v -p no:cacheprovider -m integration tests/integration/test_load.py tests/integration/test_extract_pipeline.py tests/integration/test_bigquery_sync.py   # 2026-12-23T13:18:15Z
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /home/user/auth-events-pipeline/.venv/bin/python
+rootdir: /home/user/auth-events-pipeline
+configfile: pyproject.toml
+collecting ... collected 38 items
+
+tests/integration/test_load.py::test_rows_go_to_their_day_partition_and_watermarks_move PASSED [  2%]
+tests/integration/test_load.py::test_loading_the_same_run_twice_changes_nothing PASSED [  5%]
+tests/integration/test_load.py::test_overlapping_runs_never_duplicate_an_event PASSED [  7%]
+tests/integration/test_load.py::test_a_late_event_found_in_the_overlap_is_loaded_into_its_own_day PASSED [ 10%]
+tests/integration/test_load.py::test_changed_content_is_updated_and_counted PASSED [ 13%]
+tests/integration/test_load.py::test_a_username_is_not_erased_when_the_user_disappears PASSED [ 15%]
+tests/integration/test_load.py::test_a_backfill_never_moves_the_watermark_back PASSED [ 18%]
+tests/integration/test_load.py::test_loading_a_run_that_landed_nothing_is_an_error PASSED [ 21%]
+tests/integration/test_load.py::test_quarantined_events_are_not_loaded_but_the_watermark_still_moves PASSED [ 23%]
+tests/integration/test_load.py::test_event_date_must_match_event_time PASSED [ 26%]
+tests/integration/test_load.py::test_a_crash_at_any_step_keeps_nothing_and_a_rerun_completes[partitions_created] PASSED [ 28%]
+tests/integration/test_load.py::test_a_crash_at_any_step_keeps_nothing_and_a_rerun_completes[staged] PASSED [ 31%]
+tests/integration/test_load.py::test_a_crash_at_any_step_keeps_nothing_and_a_rerun_completes[upserted] PASSED [ 34%]
+tests/integration/test_load.py::test_a_crash_at_any_step_keeps_nothing_and_a_rerun_completes[watermark_moved] PASSED [ 36%]
+tests/integration/test_load.py::test_a_killed_process_mid_load_keeps_nothing[upserted] PASSED [ 39%]
+tests/integration/test_load.py::test_a_killed_process_mid_load_keeps_nothing[watermark_moved] PASSED [ 42%]
+tests/integration/test_load.py::test_raw_pages_of_a_finished_stream_survive_a_later_failure PASSED [ 44%]
+tests/integration/test_load.py::test_run_pipeline_records_failures_retries_and_success PASSED [ 47%]
+tests/integration/test_load.py::test_real_keycloak_end_to_end PASSED     [ 50%]
+tests/integration/test_extract_pipeline.py::test_migrations_apply_once_and_are_idempotent PASSED [ 52%]
+tests/integration/test_extract_pipeline.py::test_extract_matches_a_single_unpaged_read_of_the_same_window[7] PASSED [ 55%]
+tests/integration/test_extract_pipeline.py::test_extract_matches_a_single_unpaged_read_of_the_same_window[100] PASSED [ 57%]
+tests/integration/test_extract_pipeline.py::test_run_extract_lands_raw_pages_and_replay_gives_the_same_events PASSED [ 60%]
+tests/integration/test_extract_pipeline.py::test_rerunning_the_same_run_id_replaces_its_raw_pages PASSED [ 63%]
+tests/integration/test_extract_pipeline.py::test_watermark_only_moves_forward PASSED [ 65%]
+tests/integration/test_extract_pipeline.py::test_watermark_never_jumps_over_a_gap PASSED [ 68%]
+tests/integration/test_extract_pipeline.py::test_watermark_update_rolls_back_with_its_transaction PASSED [ 71%]
+tests/integration/test_extract_pipeline.py::test_scheduled_run_reads_from_watermark_minus_overlap PASSED [ 73%]
+tests/integration/test_bigquery_sync.py::test_schema_matches_the_postgres_fact_table PASSED [ 76%]
+tests/integration/test_bigquery_sync.py::test_first_sync_copies_every_day_and_a_second_sync_copies_nothing PASSED [ 78%]
+tests/integration/test_bigquery_sync.py::test_only_changed_days_are_copied_again PASSED [ 81%]
+tests/integration/test_bigquery_sync.py::test_partition_holds_exactly_the_postgres_rows PASSED [ 84%]
+tests/integration/test_bigquery_sync.py::test_a_failed_load_is_retried_by_the_next_sync PASSED [ 86%]
+tests/integration/test_bigquery_sync.py::test_explicit_days_are_copied_even_if_unchanged_and_empty_days_skipped PASSED [ 89%]
+tests/integration/test_bigquery_sync.py::test_days_older_than_the_lookback_are_left_alone PASSED [ 92%]
+tests/integration/test_bigquery_sync.py::test_a_new_target_table_starts_from_zero PASSED [ 94%]
+tests/integration/test_bigquery_sync.py::test_only_one_sync_at_a_time PASSED [ 97%]
+tests/integration/test_bigquery_sync.py::test_compare_daily_counts_reports_mismatches PASSED [100%]
+
+============================= 38 passed in 23.58s ==============================

@@ -1,0 +1,426 @@
+{
+  "inserted_at": "2026-12-23T13:02:07.777659+00:00",
+  "command": [
+    "bad",
+    "--per-case",
+    "5",
+    "--out",
+    "bench/results/2026-12-23-m8-measurements/injected_bad.json"
+  ],
+  "events": [
+    {
+      "key": "user:4c7f009b-c44a-4fdd-bfd7-dff1cd449ebb",
+      "case": "invalid_ip",
+      "expected": [
+        "invalid_ip"
+      ],
+      "event_time": "2026-12-23T13:01:48.388163+00:00"
+    },
+    {
+      "key": "user:60f9de24-02c7-4988-bf50-d4326e733533",
+      "case": "invalid_ip",
+      "expected": [
+        "invalid_ip"
+      ],
+      "event_time": "2026-12-23T13:01:48.398163+00:00"
+    },
+    {
+      "key": "user:e7a4ef79-ba08-4fb2-85c3-b2b53f318dcf",
+      "case": "invalid_ip",
+      "expected": [
+        "invalid_ip"
+      ],
+      "event_time": "2026-12-23T13:01:48.408163+00:00"
+    },
+    {
+      "key": "user:15571f26-89ea-4ea8-b7b5-da4213b0f798",
+      "case": "invalid_ip",
+      "expected": [
+        "invalid_ip"
+      ],
+      "event_time": "2026-12-23T13:01:48.418163+00:00"
+    },
+    {
+      "key": "user:aeda188e-a28f-4a9b-bc6a-87459d4a6577",
+      "case": "invalid_ip",
+      "expected": [
+        "invalid_ip"
+      ],
+      "event_time": "2026-12-23T13:01:48.428163+00:00"
+    },
+    {
+      "key": "user:2ffbdc8f-698e-4b91-8cde-3f0f41c5ce1e",
+      "case": "missing_user_id",
+      "expected": [
+        "missing_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.438163+00:00"
+    },
+    {
+      "key": "user:4cb1a607-1a3a-41d3-a12c-eecdf0cd23f6",
+      "case": "missing_user_id",
+      "expected": [
+        "missing_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.448163+00:00"
+    },
+    {
+      "key": "user:8626fa4c-bd45-4585-83b3-fb19002dfcfb",
+      "case": "missing_user_id",
+      "expected": [
+        "missing_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.458163+00:00"
+    },
+    {
+      "key": "user:7e869ee6-37d1-4ae1-8a22-3a6609d129c4",
+      "case": "missing_user_id",
+      "expected": [
+        "missing_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.468163+00:00"
+    },
+    {
+      "key": "user:663f73aa-c31b-41da-ad4c-fe64e849758f",
+      "case": "missing_user_id",
+      "expected": [
+        "missing_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.478163+00:00"
+    },
+    {
+      "key": "user:415fd720-8fd1-45d9-85f3-a62fd1c664af",
+      "case": "invalid_user_id",
+      "expected": [
+        "invalid_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.488163+00:00"
+    },
+    {
+      "key": "user:aac8488e-acdd-4d67-8ca1-f4e9ec0ce7db",
+      "case": "invalid_user_id",
+      "expected": [
+        "invalid_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.498163+00:00"
+    },
+    {
+      "key": "user:3831dcb0-9224-43d2-9e2a-d7f388f9ca28",
+      "case": "invalid_user_id",
+      "expected": [
+        "invalid_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.508163+00:00"
+    },
+    {
+      "key": "user:2b7761ff-f8ab-46f1-9025-821e7b6698c4",
+      "case": "invalid_user_id",
+      "expected": [
+        "invalid_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.518163+00:00"
+    },
+    {
+      "key": "user:4ef3b99a-39ab-41a2-a3f0-59e7d1f77d50",
+      "case": "invalid_user_id",
+      "expected": [
+        "invalid_user_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.528163+00:00"
+    },
+    {
+      "key": "user:a6b3f6d3-50c3-42b8-8d37-420b49334abe",
+      "case": "missing_session_id",
+      "expected": [
+        "missing_session_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.538163+00:00"
+    },
+    {
+      "key": "user:386f190d-d7d2-4cea-8b6c-95ba4de5f338",
+      "case": "missing_session_id",
+      "expected": [
+        "missing_session_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.548163+00:00"
+    },
+    {
+      "key": "user:8e548223-7800-4517-aafc-aab32ef2e0f4",
+      "case": "missing_session_id",
+      "expected": [
+        "missing_session_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.558163+00:00"
+    },
+    {
+      "key": "user:90fa9d95-a735-4788-b593-71477a0ad17f",
+      "case": "missing_session_id",
+      "expected": [
+        "missing_session_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.568163+00:00"
+    },
+    {
+      "key": "user:b49ca55d-fae6-4e32-88cf-282f94fc8745",
+      "case": "missing_session_id",
+      "expected": [
+        "missing_session_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.578163+00:00"
+    },
+    {
+      "key": "user:ab155acd-5a5e-4974-8f51-e94fdc35f84d",
+      "case": "error_without_code",
+      "expected": [
+        "error_without_code"
+      ],
+      "event_time": "2026-12-23T13:01:48.588163+00:00"
+    },
+    {
+      "key": "user:659eff04-3a5c-4028-81d0-648d1f6c3b0f",
+      "case": "error_without_code",
+      "expected": [
+        "error_without_code"
+      ],
+      "event_time": "2026-12-23T13:01:48.598163+00:00"
+    },
+    {
+      "key": "user:abcf065c-fc66-4c43-a106-dcac485588c3",
+      "case": "error_without_code",
+      "expected": [
+        "error_without_code"
+      ],
+      "event_time": "2026-12-23T13:01:48.608163+00:00"
+    },
+    {
+      "key": "user:1697c304-809c-4bf1-af9d-e8f63bf5d9a6",
+      "case": "error_without_code",
+      "expected": [
+        "error_without_code"
+      ],
+      "event_time": "2026-12-23T13:01:48.618163+00:00"
+    },
+    {
+      "key": "user:05e3f0d1-fffd-43a6-b912-d7686a1aea3b",
+      "case": "error_without_code",
+      "expected": [
+        "error_without_code"
+      ],
+      "event_time": "2026-12-23T13:01:48.628163+00:00"
+    },
+    {
+      "key": "user:122af72f-d8ea-47a2-8625-e94527dc7112",
+      "case": "missing_client_id",
+      "expected": [
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.638163+00:00"
+    },
+    {
+      "key": "user:da98d7ab-b6c2-4056-b4c3-41dc99416767",
+      "case": "missing_client_id",
+      "expected": [
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.648163+00:00"
+    },
+    {
+      "key": "user:6270adad-f3d6-4b27-a67d-b1a3c697a299",
+      "case": "missing_client_id",
+      "expected": [
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.658163+00:00"
+    },
+    {
+      "key": "user:001e6949-f050-4d95-af30-5214e165bac6",
+      "case": "missing_client_id",
+      "expected": [
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.668163+00:00"
+    },
+    {
+      "key": "user:28c17ee4-c422-45c2-9e6a-3108b33fbbf6",
+      "case": "missing_client_id",
+      "expected": [
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.678163+00:00"
+    },
+    {
+      "key": "user:01b6a53c-789f-4250-b60c-b5ea5898cfeb",
+      "case": "unknown_event_type",
+      "expected": [
+        "unknown_event_type"
+      ],
+      "event_time": "2026-12-23T13:01:48.688163+00:00"
+    },
+    {
+      "key": "user:0033fec0-edb2-4cc8-aaea-5fa44e72d195",
+      "case": "unknown_event_type",
+      "expected": [
+        "unknown_event_type"
+      ],
+      "event_time": "2026-12-23T13:01:48.698163+00:00"
+    },
+    {
+      "key": "user:64712418-33a1-47cc-b458-3ee08410fdba",
+      "case": "unknown_event_type",
+      "expected": [
+        "unknown_event_type"
+      ],
+      "event_time": "2026-12-23T13:01:48.708163+00:00"
+    },
+    {
+      "key": "user:35698608-beaa-49cf-a62b-32ea6cca2add",
+      "case": "unknown_event_type",
+      "expected": [
+        "unknown_event_type"
+      ],
+      "event_time": "2026-12-23T13:01:48.718163+00:00"
+    },
+    {
+      "key": "user:859db1f2-2bf4-43f8-bbfe-b894fe22343b",
+      "case": "unknown_event_type",
+      "expected": [
+        "unknown_event_type"
+      ],
+      "event_time": "2026-12-23T13:01:48.728163+00:00"
+    },
+    {
+      "key": "user:6d9727e3-c7ac-4cdb-8435-844bf8b3cf05",
+      "case": "two_problems",
+      "expected": [
+        "invalid_ip",
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.738163+00:00"
+    },
+    {
+      "key": "user:4408478e-1b0a-4ac2-b284-836b153f554b",
+      "case": "two_problems",
+      "expected": [
+        "invalid_ip",
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.748163+00:00"
+    },
+    {
+      "key": "user:f7fd74fc-0bfb-4733-88b2-6769e636f11a",
+      "case": "two_problems",
+      "expected": [
+        "invalid_ip",
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.758163+00:00"
+    },
+    {
+      "key": "user:de6ea4fb-3c90-4dae-a9a0-6485146605da",
+      "case": "two_problems",
+      "expected": [
+        "invalid_ip",
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.768163+00:00"
+    },
+    {
+      "key": "user:b22c5207-27d5-448e-ac67-afced8b1b984",
+      "case": "two_problems",
+      "expected": [
+        "invalid_ip",
+        "missing_client_id"
+      ],
+      "event_time": "2026-12-23T13:01:48.778163+00:00"
+    },
+    {
+      "key": "admin:4e45706e-c004-48a4-8a5f-d6f8160a318a",
+      "case": "missing_actor",
+      "expected": [
+        "missing_actor"
+      ],
+      "event_time": "2026-12-23T13:01:48.788163+00:00"
+    },
+    {
+      "key": "admin:b2f12466-5e3c-4623-8b8d-42cc92dc4fc1",
+      "case": "missing_actor",
+      "expected": [
+        "missing_actor"
+      ],
+      "event_time": "2026-12-23T13:01:48.798163+00:00"
+    },
+    {
+      "key": "admin:29eab8df-1a05-4780-9e18-9f30d711d85d",
+      "case": "missing_actor",
+      "expected": [
+        "missing_actor"
+      ],
+      "event_time": "2026-12-23T13:01:48.808163+00:00"
+    },
+    {
+      "key": "admin:94853d70-c398-4a65-9679-55359e04be1e",
+      "case": "missing_actor",
+      "expected": [
+        "missing_actor"
+      ],
+      "event_time": "2026-12-23T13:01:48.818163+00:00"
+    },
+    {
+      "key": "admin:bc6a5eed-08b3-4495-91d1-40a9dc725c1c",
+      "case": "missing_actor",
+      "expected": [
+        "missing_actor"
+      ],
+      "event_time": "2026-12-23T13:01:48.828163+00:00"
+    },
+    {
+      "key": "admin:4e5720f0-b745-4d73-8f5c-3717a6c06ce5",
+      "case": "unknown_admin_operation",
+      "expected": [
+        "unknown_admin_operation"
+      ],
+      "event_time": "2026-12-23T13:01:48.838163+00:00"
+    },
+    {
+      "key": "admin:2bd9ea1a-ac1c-4147-b04d-280c37cda7eb",
+      "case": "unknown_admin_operation",
+      "expected": [
+        "unknown_admin_operation"
+      ],
+      "event_time": "2026-12-23T13:01:48.848163+00:00"
+    },
+    {
+      "key": "admin:67ae4966-0738-445c-9428-196992472bb7",
+      "case": "unknown_admin_operation",
+      "expected": [
+        "unknown_admin_operation"
+      ],
+      "event_time": "2026-12-23T13:01:48.858163+00:00"
+    },
+    {
+      "key": "admin:1bf833e0-726e-481c-9670-d07f01c2a4c5",
+      "case": "unknown_admin_operation",
+      "expected": [
+        "unknown_admin_operation"
+      ],
+      "event_time": "2026-12-23T13:01:48.868163+00:00"
+    },
+    {
+      "key": "admin:6d0804c1-6618-4b89-9a44-219f583e4fa4",
+      "case": "unknown_admin_operation",
+      "expected": [
+        "unknown_admin_operation"
+      ],
+      "event_time": "2026-12-23T13:01:48.878163+00:00"
+    }
+  ],
+  "not_injectable": {
+    "missing_time": "Keycloak always sets the time",
+    "missing_event_type": "Keycloak always sets the type / operation",
+    "time_outside_window": "the API only returns events inside the requested window",
+    "time_in_future": "the API's dateTo never returns future events",
+    "missing_realm_id": "the API filters by realm",
+    "realm_id_inconsistent": "the API filters by realm",
+    "duplicate_event_key": "Keycloak's primary key makes ids unique"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "inserted_at": "2026-12-23T13:02:42.941788+00:00",
+  "command": [
+    "late",
+    "--label",
+    "d_older_day_outside_lookback",
+    "--at",
+    "2026-12-19T22:20:00+00:00",
+    "--count",
+    "5",
+    "--out",
+    "bench/results/2026-12-23-m8-measurements/injected_late_d_older_day_outside_lookback.json"
+  ],
+  "events": [
+    {
+      "key": "user:3a0527be-5440-4115-aaf5-6b08f08e3f14",
+      "case": "d_older_day_outside_lookback",
+      "expected": [],
+      "event_time": "2026-12-19T22:20:00+00:00"
+    },
+    {
+      "key": "user:bb72cfe7-6a92-46f1-980e-5371022d4d85",
+      "case": "d_older_day_outside_lookback",
+      "expected": [],
+      "event_time": "2026-12-19T22:20:01+00:00"
+    },
+    {
+      "key": "user:9a2a5ccc-c2c4-4def-8361-e316e09a0ef6",
+      "case": "d_older_day_outside_lookback",
+      "expected": [],
+      "event_time": "2026-12-19T22:20:02+00:00"
+    },
+    {
+      "key": "user:a76c6b2d-2a9d-4330-ab17-4831f8f6588b",
+      "case": "d_older_day_outside_lookback",
+      "expected": [],
+      "event_time": "2026-12-19T22:20:03+00:00"
+    },
+    {
+      "key": "user:cc1df4f6-138e-499b-92f5-78f01d0f424a",
+      "case": "d_older_day_outside_lookback",
+      "expected": [],
+      "event_time": "2026-12-19T22:20:04+00:00"
+    }
+  ],
+  "not_injectable": {}
+}

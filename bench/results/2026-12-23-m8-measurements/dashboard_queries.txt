@@ -1,0 +1,14 @@
+# dashboard queries at 2026-12-23T16:47:51+00:00, range 3 days, 20 runs each, as dashboard_reader; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+panel	rows	p50_ms	p95_ms	max_ms	partitions_read
+Logins (24 h)	1	10.51	13.81	14.02	2 of 5
+Failed logins (24 h)	1	3.02	5.09	5.13	2 of 5
+Login failure rate (24 h)	1	11.01	13.34	13.56	2 of 5
+Suspicious findings (3 days)	1	0.33	0.70	1.08	-
+Quarantined (24 h)	1	0.28	0.60	0.89	-
+Minutes behind	1	0.19	0.49	0.86	-
+Logins per hour	13	0.27	0.44	1.04	-
+Pipeline: events per run	49	0.26	0.52	0.60	-
+Suspicious activity	29	0.27	0.56	0.71	-
+Highest login failure rates (3+ failures)	15	0.30	0.59	1.18	-
+Admin actions per day	17	0.20	0.46	0.64	-
+Latest pipeline runs	20	0.17	0.38	0.46	-
