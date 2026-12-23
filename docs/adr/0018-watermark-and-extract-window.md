@@ -67,3 +67,11 @@ connections were not autocommit, so those blocks were savepoints inside one
 implicit transaction. Fixed by autocommit connections (ADR 0023), with a
 regression test. The watermark is now moved by the load, in the same
 transaction as the fact rows.
+
+## Note added 2026-12-23 (M5)
+`GREATEST` alone was not enough. In M5's first run, a backfill of a later day
+moved the watermark forwards across 14 hours that were never loaded (866
+events, recovered by a backfill). The watermark now moves only if the loaded
+window starts at or before it: forward, and never across a gap. See ADR 0025.
+The daily reconciliation of the previous day (M5) also catches events more
+than 10 minutes late (RUNBOOK.md).

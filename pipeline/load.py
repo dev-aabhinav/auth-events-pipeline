@@ -170,13 +170,13 @@ def commit_load(
     """Load the rows and move every stream's watermark in ONE transaction; commit.
 
     Returns the counts and the watermarks after the load (ISO strings). A
-    backfill passes its own (old) window ends; GREATEST in advance_watermark
-    keeps the newer watermark, so a backfill never moves it backwards.
+    backfill passes its own (old) windows; advance_watermark never moves a
+    watermark backwards, nor forwards across a gap of unloaded time.
     """
     with conn.transaction():
         counts = load_rows(conn, frame, fault)
         watermarks: dict[str, str] = {
-            stream: advance_watermark(conn, stream, window.end, run_id).isoformat()
+            stream: advance_watermark(conn, stream, window, run_id).isoformat()
             for stream, window in sorted(windows.items())
         }
         fault("watermark_moved")

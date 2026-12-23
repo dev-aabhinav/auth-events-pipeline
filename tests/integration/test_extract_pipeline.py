@@ -121,21 +121,46 @@ def test_rerunning_the_same_run_id_replaces_its_raw_pages(
 
 def test_watermark_only_moves_forward(conn: psycopg.Connection[Any]) -> None:
     t = datetime(2026, 12, 20, 10, 45, tzinfo=UTC)
+    q = timedelta(minutes=15)
     with conn.transaction():
-        assert advance_watermark(conn, "user", t, "run-a") == t
+        assert advance_watermark(conn, "user", ExtractWindow(t - q, t), "run-a") == t
         # A backfill loading an older window must not move the bookmark back.
-        assert advance_watermark(conn, "user", t - timedelta(days=1), "run-b") == t
-        assert advance_watermark(conn, "user", t + timedelta(minutes=15), "run-c") == t + timedelta(
-            minutes=15
-        )
-    assert get_watermark(conn, "user") == t + timedelta(minutes=15)
+        old = ExtractWindow(t - timedelta(days=1), t - timedelta(days=1) + q)
+        assert advance_watermark(conn, "user", old, "run-b") == t
+        # The next window (starting before the watermark: overlap) moves it on.
+        assert advance_watermark(conn, "user", ExtractWindow(t - q, t + q), "run-c") == t + q
+    assert get_watermark(conn, "user") == t + q
     assert get_watermark(conn, "admin") is None
+    row = conn.execute("SELECT updated_by_run FROM pipeline_state WHERE stream = 'user'").fetchone()
+    assert row == ("run-c",)  # run-b did not move it, so it is not recorded
+
+
+def test_watermark_never_jumps_over_a_gap(conn: psycopg.Connection[Any]) -> None:
+    """M5 bug: a backfill of a later day must not skip the unloaded time before it."""
+    t = datetime(2026, 12, 21, 11, 0, tzinfo=UTC)
+    with conn.transaction():
+        conn.execute("DELETE FROM pipeline_state WHERE stream = 'user'")  # module shares state
+        advance_watermark(conn, "user", ExtractWindow(t - timedelta(minutes=25), t), "run-a")
+        later_day = ExtractWindow(
+            datetime(2026, 12, 22, tzinfo=UTC), datetime(2026, 12, 23, tzinfo=UTC)
+        )
+        assert advance_watermark(conn, "user", later_day, "reconcile") == t
+        # Starting exactly at the watermark is contiguous: it may move.
+        assert (
+            advance_watermark(conn, "user", ExtractWindow(t, later_day.end), "fill")
+            == later_day.end
+        )
 
 
 def test_watermark_update_rolls_back_with_its_transaction(conn: psycopg.Connection[Any]) -> None:
     before = get_watermark(conn, "admin")
     with pytest.raises(RuntimeError), conn.transaction():
-        advance_watermark(conn, "admin", datetime(2030, 1, 1, tzinfo=UTC), "run-crash")
+        advance_watermark(
+            conn,
+            "admin",
+            ExtractWindow(datetime(2000, 1, 1, tzinfo=UTC), datetime(2030, 1, 1, tzinfo=UTC)),
+            "run-crash",
+        )
         raise RuntimeError("simulated crash before commit")
     assert get_watermark(conn, "admin") == before
 
@@ -147,7 +172,9 @@ def test_scheduled_run_reads_from_watermark_minus_overlap(
     watermark = end - timedelta(minutes=30)  # two intervals behind
     with conn.transaction():
         conn.execute("DELETE FROM pipeline_state WHERE stream = 'admin'")
-        advance_watermark(conn, "admin", watermark, "setup")
+        advance_watermark(
+            conn, "admin", ExtractWindow(watermark - timedelta(minutes=15), watermark), "setup"
+        )
     results = run_extract(settings, conn, client, "test__window", end - timedelta(minutes=15), end)
     admin = next(r for r in results if r.stream == "admin")
     assert admin.window.start == watermark - timedelta(minutes=settings.extract_overlap_minutes)
