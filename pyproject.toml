@@ -54,4 +54,4 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 strict = true
-packages = ["pipeline", "simulator"]
+packages = ["pipeline", "simulator", "bench.m8"]
