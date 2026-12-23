@@ -171,6 +171,27 @@ def plan_brute_force(
     return actions
 
 
+def plan_spray(
+    rng: random.Random,
+    residents: Sequence[Resident],
+    duration_s: float = 120.0,
+    accounts: int = 15,
+) -> list[Action]:
+    """Password spraying: one attacker IP tries one wrong password on many accounts.
+
+    The opposite of brute force: few attempts per account, so no single
+    account looks attacked. It shows up only when failures are grouped by IP
+    (suspicious_activity rule `password_spray_ip`).
+    """
+    targets = rng.sample(list(residents), min(accounts, len(residents)))
+    ip = rng.choice(ATTACKER_IPS)
+    step = duration_s / len(targets)
+    return [
+        Visit(round(i * step, 3), person.username, "hostel-portal", ip, 1, False, 0, False)
+        for i, person in enumerate(targets)
+    ]
+
+
 def plan_admin(
     rng: random.Random, residents: Sequence[Resident], count: int = 20, gap_s: float = 3.0
 ) -> list[Action]:

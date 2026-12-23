@@ -20,6 +20,7 @@ from simulator.scenarios import (
     plan_normal,
     plan_quiet,
     plan_spike,
+    plan_spray,
 )
 
 DOC_NETWORKS = [
@@ -104,6 +105,16 @@ def test_brute_force_can_end_with_a_success() -> None:
     plan = plan_brute_force(random.Random(9), RESIDENTS, attempts=10, ends_with_success=True)
     last = plan[-1]
     assert isinstance(last, Visit) and last.succeeds
+
+
+def test_spray_tries_one_wrong_password_on_many_accounts_from_one_ip() -> None:
+    plan = plan_spray(random.Random(5), RESIDENTS, duration_s=120, accounts=15)
+    visits = [a for a in plan if isinstance(a, Visit)]
+    assert len(visits) == 15
+    assert len({v.username for v in visits}) == 15  # every account once
+    assert len({v.ip for v in visits}) == 1 and visits[0].ip in ATTACKER_IPS
+    assert all(not v.succeeds and v.wrong_passwords == 1 for v in visits)
+    assert max(v.at for v in visits) < 120
 
 
 def test_admin_plan_creates_only_new_usernames_and_sets_roles() -> None:

@@ -1,7 +1,7 @@
 """Command line for the simulator:  python -m simulator <command>
 
     seed                      create the fake residents (safe to repeat)
-    run --mode MODE           run one scenario: normal, spike, quiet, brute-force, admin
+    run --mode MODE           run one scenario: normal, spike, quiet, brute-force, spray, admin
     forever                   seed, then normal traffic in 10-minute chunks, forever
 
 Settings come from environment variables (see .env.example); passwords have
@@ -29,9 +29,10 @@ from simulator.scenarios import (
     plan_normal,
     plan_quiet,
     plan_spike,
+    plan_spray,
 )
 
-MODES = ("normal", "spike", "quiet", "brute-force", "admin")
+MODES = ("normal", "spike", "quiet", "brute-force", "spray", "admin")
 
 
 def _required(name: str) -> str:
@@ -58,6 +59,8 @@ def build_plan(
         return plan_quiet(rng, residents, duration_s)
     if mode == "brute-force":
         return plan_brute_force(rng, residents, duration_s, ends_with_success=brute_force_success)
+    if mode == "spray":
+        return plan_spray(rng, residents, duration_s)
     if mode == "admin":
         return plan_admin(rng, residents)
     raise ValueError(f"unknown mode {mode!r}")
