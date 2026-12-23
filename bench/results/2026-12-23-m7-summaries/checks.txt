@@ -1,0 +1,48 @@
+### 10:21:18Z ruff, format, mypy
+All checks passed!
+111 files already formatted
+Success: no issues found in 32 source files
+### pytest (unit)
+235 passed, 1 skipped, 91 deselected in 1.72s
+### pytest -m integration
+91 passed, 1 skipped, 235 deselected in 14.50s
+### summary and dashboard integration tests
+tests/integration/test_summaries.py::test_logins_per_hour_count_each_kind_in_utc_hours PASSED
+tests/integration/test_summaries.py::test_hourly_totals_add_up_to_the_fact_table PASSED
+tests/integration/test_summaries.py::test_user_failure_rate_and_error_breakdown PASSED
+tests/integration/test_summaries.py::test_admin_actions_per_actor_and_action PASSED
+tests/integration/test_summaries.py::test_brute_force_needs_ten_failures_within_ten_minutes PASSED
+tests/integration/test_summaries.py::test_brute_force_window_slides_across_clock_boundaries PASSED
+tests/integration/test_summaries.py::test_brute_force_followed_by_a_successful_login_is_marked PASSED
+tests/integration/test_summaries.py::test_password_spray_needs_five_accounts_from_one_ip_within_an_hour PASSED
+tests/integration/test_summaries.py::test_a_disabled_account_still_being_used_is_not_brute_force PASSED
+tests/integration/test_summaries.py::test_normal_failures_flag_nothing PASSED
+tests/integration/test_summaries.py::test_rebuilding_twice_gives_the_same_rows PASSED
+tests/integration/test_summaries.py::test_only_the_lookback_days_are_rebuilt_and_late_events_are_picked_up PASSED
+tests/integration/test_summaries.py::test_a_rebuild_that_fails_keeps_the_previous_summaries PASSED
+tests/integration/test_summaries.py::test_dashboard_reader_can_read_summaries_but_not_raw_data_or_write PASSED
+tests/integration/test_summaries.py::test_set_dashboard_password_quotes_safely PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Logins (24 h)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Failed logins (24 h)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Login failure rate (24 h)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Suspicious findings (3 days)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Quarantined (24 h)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Minutes behind] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Logins per hour] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Pipeline: events per run] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Suspicious activity] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Highest login failure rates (3+ failures)] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Admin actions per day] PASSED
+tests/integration/test_dashboard_queries.py::test_panel_query_runs_as_the_dashboard_role[Latest pipeline runs] PASSED
+tests/integration/test_dashboard_queries.py::test_the_logins_panel_sees_the_row PASSED
+### DAG integrity tests inside the Airflow image (as in CI)
+tests/dags/test_dag_integrity.py::test_no_import_errors PASSED
+tests/dags/test_dag_integrity.py::test_expected_dags_and_no_helper_parsed_as_a_dag PASSED
+tests/dags/test_dag_integrity.py::test_incremental_owns_real_15_minute_intervals PASSED
+tests/dags/test_dag_integrity.py::test_incremental_run_settings PASSED
+tests/dags/test_dag_integrity.py::test_maintenance_runs_daily_with_three_independent_tasks PASSED
+tests/dags/test_dag_integrity.py::test_summary_rebuilds_hourly_one_run_at_a_time PASSED
+tests/dags/test_dag_integrity.py::test_every_task_retries_with_backoff_and_a_timeout PASSED
+tests/dags/test_dag_integrity.py::test_every_task_alerts_on_final_failure PASSED
+tests/dags/test_dag_integrity.py::test_sync_bigquery_is_skipped_when_bigquery_is_not_configured PASSED
+============================== 9 passed in 5.55s ===============================

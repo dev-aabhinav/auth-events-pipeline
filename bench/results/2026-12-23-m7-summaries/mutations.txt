@@ -1,0 +1,22 @@
+### hourly: 2-argument date_trunc (session time zone), both occurrences
+                      users_logged_in, users_failed FROM summary_logins_hourly ORDER BY 1""",
+FAILED tests/integration/test_summaries.py::test_logins_per_hour_count_each_kind_in_utc_hours
+1 failed, 14 passed in 0.74s
+### brute force: whole day instead of a 10-minute window
+FAILED tests/integration/test_summaries.py::test_brute_force_needs_ten_failures_within_ten_minutes
+1 failed, 14 passed in 0.79s
+### spray: no 1-hour window
+FAILED tests/integration/test_summaries.py::test_password_spray_needs_five_accounts_from_one_ip_within_an_hour
+1 failed, 14 passed in 0.75s
+### lock never released
+FAILED tests/integration/test_summaries.py::test_a_rebuild_that_fails_keeps_the_previous_summaries
+1 failed, 14 passed in 0.75s
+### no DELETE before INSERT
+FAILED tests/integration/test_summaries.py::test_rebuilding_twice_gives_the_same_rows
+FAILED tests/integration/test_summaries.py::test_only_the_lookback_days_are_rebuilt_and_late_events_are_picked_up
+FAILED tests/integration/test_summaries.py::test_a_rebuild_that_fails_keeps_the_previous_summaries
+3 failed, 12 passed in 0.79s
+### rules count user_disabled failures again (the live false positive)
+        # disabled kept logging in; every attempt failed with user_disabled (the
+FAILED tests/integration/test_summaries.py::test_a_disabled_account_still_being_used_is_not_brute_force
+1 failed, 14 passed in 0.77s

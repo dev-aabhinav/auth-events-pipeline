@@ -1,0 +1,111 @@
+### date
+2026-12-23T10:19:40Z
+
+### machine (cloud container; Docker Compose stack on the same machine)
+cpus: 4
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       2.8Gi       9.4Gi       112Mi       3.9Gi        12Gi
+Linux 6.18.44-fc-v5705
+Docker version 29.9.3, build 5457199
+
+### attack traffic (simulator, synthetic; fake names)
+09:57:55Z  docker compose run --rm simulator run --mode brute-force --minutes 1 --success
+           {"login_failed": 40, "login_ok": 1, "run": "brute-force", "seconds": 60.0}
+09:58:56Z  docker compose run --rm simulator run --mode spray --minutes 2
+           {"login_failed": 15, "run": "spray", "seconds": 112.4}
+10:00:50Z  done. Loaded by the 10:00 and 10:15 runs of auth_events_incremental.
+
+### events in the warehouse, per day (all synthetic)
+ event_date | events | login_failures 
+------------+--------+----------------
+ 2026-12-19 |   1482 |            144
+ 2026-12-20 |    984 |             79
+ 2026-12-21 |   2370 |            190
+ 2026-12-23 |   5860 |            546
+(4 rows)
+
+### rebuild every day held, 3 times: docker compose run --rm pipeline summaries --day 2026-12-23 --days 5
+{"first_day": "2026-12-19", "last_day": "2026-12-23", "rows": {"summary_logins_hourly": 11, "summary_user_failures_daily": 272, "summary_admin_actions_daily": 38, "suspicious_activity": 3}, "seconds": 0.043}
+{"first_day": "2026-12-19", "last_day": "2026-12-23", "rows": {"summary_logins_hourly": 11, "summary_user_failures_daily": 272, "summary_admin_actions_daily": 38, "suspicious_activity": 3}, "seconds": 0.042}
+{"first_day": "2026-12-19", "last_day": "2026-12-23", "rows": {"summary_logins_hourly": 11, "summary_user_failures_daily": 272, "summary_admin_actions_daily": 38, "suspicious_activity": 3}, "seconds": 0.041}
+
+### suspicious_activity after the rebuild
+ event_date |       rule        |     who      |  first   |   last   | failures | peak | accounts | ips | succeeded_after 
+------------+-------------------+--------------+----------+----------+----------+------+----------+-----+-----------------
+ 2026-12-19 | brute_force_user  | rohan.rao32  | 21:48:14 | 21:51:10 |       44 |   44 |        1 |   2 | t
+ 2026-12-23 | brute_force_user  | rohan.rao32  | 07:19:58 | 09:58:57 |       51 |   45 |        1 |   3 | t
+ 2026-12-23 | password_spray_ip | 6b54691a6719 | 09:58:57 | 10:00:49 |       13 |   13 |       13 |   1 | f
+(3 rows)
+
+Dec 19 21:48: the one-minute brute-force run of the M1 survey (bench/results/2026-12-19-m1-keycloak-api-survey).
+Dec 23 09:57-10:00: the two runs above. No finding comes from normal traffic.
+
+### rohan.rao32 failures on Dec 23 by hashed IP (brute-force target: chosen by the seeded RNG, SIM_SEED=42, so the same resident as in M1)
+     ip     |          error           | count |  first   |   last   
+------------+--------------------------+-------+----------+----------
+ f5ce26e714 | invalid_user_credentials |    10 | 07:19:58 | 09:58:11
+ 422fcd93c6 | invalid_user_credentials |    40 | 09:57:56 | 09:58:55
+ 6b54691a67 | invalid_user_credentials |     1 | 09:58:57 | 09:58:57
+(3 rows)
+
+### spray IP: failures by error (2 of the 15 sprayed accounts are disabled; the rules ignore user_disabled)
+          error           | count | accounts 
+--------------------------+-------+----------
+ invalid_user_credentials |    13 |       13
+ user_disabled            |     2 |        2
+(2 rows)
+
+### leela.singh92, flagged by the first rule version (false positive): Dec 23 failures by error
+     error     | count 
+---------------+-------
+ user_disabled |    59
+(1 row)
+
+### summary_logins_hourly totals equal the fact table (all days)
+ summary | fact 
+---------+------
+    4777 | 4777
+(1 row)
+
+### DAG runs: auth_events_daily_summary
+run_id state
+manual__2026-12-23T10:15:19.674384+00:00 success
+scheduled__2026-12-23T10:07:00+00:00 success
+scheduled__2026-12-23T09:07:00+00:00 success
+
+### the dashboard's role: reads the fact table, refused raw_events
+10696
+ERROR:  permission denied for table raw_events
+
+### Grafana
+{
+  "database": "ok",
+  "version": "13.4.1",
+  "commit": "25306c3ca1d6041a9bb335bc5f88594c99587a5f"
+}
+### task return values of auth_events_daily_summary (Airflow task logs)
+scheduled__2026-12-23T10:07:00+00:00
+Returned value was: {'first_day': '2026-12-21', 'last_day': '2026-12-23', 'rows': {'summary_logins_hourly': 7, 'summary_user_failures_daily': 139, 'summary_admin_actions_daily': 20, 'suspicious_activity': 2}, 'seconds': 0.036}
+manual__2026-12-23T10:15:19.674384+00:00
+Returned value was: {'first_day': '2026-12-21', 'last_day': '2026-12-23', 'rows': {'summary_logins_hourly': 8, 'summary_user_failures_daily': 139, 'summary_admin_actions_daily': 20, 'suspicious_activity': 2}, 'seconds': 0.036}
+
+### 10:05Z, before the user_disabled fix: suspicious_activity after the 09:07 rebuild (psql output copied from the session)
+ event_date |       rule       |      who      |         first_seen         |         last_seen         | failures | peak | distinct_users | succeeded_after
+------------+------------------+---------------+----------------------------+---------------------------+----------+------+----------------+-----------------
+ 2026-12-23 | brute_force_user | leela.singh92 | 2026-12-23 07:18:52.603+00 | 2026-12-23 09:31:30.07+00 |       42 |   10 |              1 | f
+(1 row)
+leela.singh92 then: 53 failures, all user_disabled, from 2 hashed IPs; admin events on the account:
+ 2026-12-19 21:47:00.333+00 create_user, 2026-12-19 21:50:05.537+00 disable_user, 2026-12-23 09:35:24.112+00 grant_realm_roles
+
+### migration 005: when it was applied (schema_migrations), and the migrate service now (a re-run applies nothing)
+            version            |          applied_at           
+-------------------------------+-------------------------------
+ 001_state_and_raw_landing.sql | 2026-12-20 18:10:00.221351+00
+ 002_quarantine.sql            | 2026-12-21 07:54:54.542115+00
+ 003_fact_and_runs.sql         | 2026-12-21 09:39:45.51873+00
+ 004_bigquery_sync_state.sql   | 2026-12-23 09:16:49.363395+00
+ 005_summaries.sql             | 2026-12-23 09:56:31.754118+00
+(5 rows)
+
+{"applied": [], "dashboard_password_set": true}
+(first run at 09:56Z printed: {"applied": ["005_summaries.sql"], "dashboard_password_set": true})
