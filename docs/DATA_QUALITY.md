@@ -103,3 +103,24 @@ replayed rows idempotently.
   rerun replaces them (`tests/integration/test_transform_pipeline.py`).
 - Real runs so far: 0 of 2,466 events quarantined
   (`bench/results/2026-12-21-m3-transform-cli/`).
+- **End to end through Keycloak (M8,
+  `bench/results/2026-12-23-m8-measurements/`).**
+  - 50 known-bad events were written straight into Keycloak's own event
+    tables (`bench/m8/inject.py`): 5 per case for the 10 rules Keycloak lets
+    us break, one case breaking two rules at once:
+
+    | Stream | Cases |
+    |---|---|
+    | user | `invalid_ip`, `missing_user_id`, `invalid_user_id`, `missing_session_id`, `error_without_code`, `missing_client_id`, `unknown_event_type` (a real Keycloak type this realm doesn't emit), `invalid_ip` + `missing_client_id` |
+    | admin | `missing_actor`, `unknown_admin_operation` |
+
+  - The next scheduled run (13:15 UTC) read them through the real API. All
+    50 were quarantined with exactly the expected `rule_ids`, 0 were loaded,
+    and the run recorded `rows_quarantined = 50` (`inject_check_*.txt`).
+  - Not injectable through Keycloak, so covered by the unit tests only:
+    - `missing_time`, `missing_event_type`: Keycloak always sets them;
+    - `time_outside_window`, `time_in_future`: the API only returns events
+      inside the requested window;
+    - `missing_realm_id`, `realm_id_inconsistent`: the API filters by realm;
+    - `duplicate_event_key`: Keycloak's primary key.
+- Quarantine share over the long M8 session: see the M8 results README.

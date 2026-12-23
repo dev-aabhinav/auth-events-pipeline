@@ -116,3 +116,53 @@ by the ADR 0025 bug inserted 866 events.
 BigQuery client): the live warehouse's 8,284 rows over 4 days were copied
 with per-day counts equal to PostgreSQL and no duplicate keys, and a second
 sync copied nothing. Real BigQuery: not measured yet.
+
+## M8 measurements on real (synthetic) Keycloak data
+All from `bench/results/2026-12-23-m8-measurements/`, checked against
+Keycloak's own event tables by `bench/m8/reconcile.py` (every Keycloak event
+must be loaded exactly once or quarantined):
+
+- **Re-run of the same window, twice, on the live warehouse**
+  (`rerun_same_window.txt`): 12:00–13:00 UTC on Dec 23, both runs gave 6,184
+  extracted, 0 inserted, 6,184 unchanged. Afterwards the fact table held
+  18,795 rows and 18,795 distinct keys: 0 duplicates.
+- **Crash between load and watermark update, and at every other checkpoint**
+  (`backfill_and_crash_{1,2,3}.txt`):
+  - A child process loading 6,586 real events was killed with
+    `os._exit(9)`:
+    - after partition creation;
+    - after staging;
+    - after the upsert (before the watermark update);
+    - after the watermark update (before commit).
+  - Each time it kept nothing: 0 rows, no watermark, no staging table.
+  - The next load inserted 6,586; one more load gave 6,586 unchanged; the
+    reconcile found 0 duplicates and 0 missing.
+  - Done 3 times. The integration tests for the same paths passed too
+    (`crash_and_rerun_tests.txt`: 38 passed).
+- **Late events** (`injected_late_*.json`, `inject_check_*.txt`,
+  `late_repair_backfill.txt`, `late_summary_*.txt`): 5 valid logins per
+  case, written into Keycloak after the watermark had passed their time
+  (watermark 13:00):
+
+  | Case | event_time | Incremental run (13:15, overlap from 12:50) | Repair |
+  |---|---|---|---|
+  | a | 12:58 | loaded, 17 min after the event time | – |
+  | b | 12:37 | missed | backfill 12:30–12:45: 5 inserted, 611 unchanged |
+  | c | Dec 21 09:20 | missed | backfill 09:00–10:00: 5 inserted, 1,257 unchanged |
+  | d | Dec 19 22:20 | missed | backfill 22:00–23:00: 5 inserted, 1,206 unchanged |
+
+  - The reconcile showed 20 missing before the repair and 0 after.
+  - The watermark stayed at 13:15 through the backfills.
+  - Summaries: the scheduled 14:07 rebuild (3-day lookback) moved Dec 21
+    09:00 logins from 452 to 457. Dec 19 22:00 stayed at 51 until the manual
+    `summaries --day 2026-12-19 --days 1`, which made it 56.
+  - This is the designed limit: the overlap catches events up to 10 minutes
+    late; later ones need a backfill. Summaries recompute only the lookback,
+    so older days need a manual rebuild (RUNBOOK).
+- **Backfill into an empty database** (`backfill_and_crash_{1,2,3}.txt`):
+  - all 11,805 events Keycloak held up to 12:30 UTC on Dec 23 (one run per
+    UTC day, 5 days) took 2.31–2.56 s over 3 runs;
+  - the reconcile found 0 duplicates, 0 missing and 0 extra;
+  - the same backfill again: 0 inserted, 11,805 unchanged.
+- **BigQuery duplicates:** not measured yet. BigQuery is not connected; only
+  the fake-client test from M6 exists.

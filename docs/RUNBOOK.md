@@ -171,6 +171,23 @@ the watermark minus the overlap, so it is harmless at any time. Tick the
   `SELECT event_time, username, error FROM fact_auth_events WHERE ip_hash = '<hash>' AND event_date = '<day>';`.
   All data here is synthetic; the steps are what you would do for real.
 
+## Check the warehouse against Keycloak (M8)
+`bench/m8/reconcile.py` compares the warehouse with Keycloak's own event
+tables, event by event, per stream and day:
+- every Keycloak event must be loaded exactly once or quarantined;
+- it exits 1 on any duplicate, missing or extra event.
+
+```bash
+PYTHONPATH=. .venv/bin/python -m bench.m8.reconcile
+```
+- By default it checks everything up to the lowest watermark;
+  `--since`/`--until` narrow it.
+- "missing" on an old day means late events behind the watermark: backfill
+  that window (see "Backfill a past range"). If that day is older than the
+  3-day summaries lookback, rebuild it too:
+  `docker compose run --rm pipeline summaries --day <day> --days 1`.
+- Keycloak deletes events after 7 days, so only that range can be checked.
+
 ## BigQuery (optional)
 BigQuery holds a copy of `fact_auth_events`, one partition per day (ADR 0026).
 Without `BIGQUERY_PROJECT`, the task `sync_bigquery` shows as *skipped*, which

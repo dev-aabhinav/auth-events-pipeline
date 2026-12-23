@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **updated in M7** (source, simulator, extract, transform, load, Airflow scheduling, the BigQuery copy, summaries, suspicious activity and the Grafana dashboard built and verified; the BigQuery side only against a fake client so far). Each section is updated in the milestone that
+Status: **updated in M8** (source, simulator, extract, transform, load, Airflow scheduling, the BigQuery copy, summaries, suspicious activity and the Grafana dashboard built and verified; the BigQuery side only against a fake client so far). M8 measured the whole path on one machine: see the README's "Measured results" and `bench/results/2026-12-23-m8-measurements/`. Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 

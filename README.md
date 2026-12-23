@@ -11,7 +11,7 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M7, summaries, suspicious activity and dashboard.** Events are read incrementally from
+> Status: **M8, measured.** Events are read incrementally from
 > Keycloak, landed raw, transformed (hashed IPs), validated (failures
 > quarantined with reasons) and upserted into a day-partitioned PostgreSQL
 > table, with the watermark moved in the same transaction. Airflow 3.4
@@ -23,7 +23,9 @@ through Keycloak's real endpoints. No real person's data is used.
 > measured yet. Every hour a second DAG rebuilds the last 3 days of summary
 > tables and flags brute-force and password-spray attacks, and a provisioned
 > Grafana dashboard shows them, reading through a SELECT-only database role.
-> Measurements are next. See the roadmap.
+> M8 measured it over a 4-hour session, with crash, re-run, late-data and
+> backfill tests checked event by event against Keycloak: see
+> [Measured results](#measured-results). Final docs and the demo are next.
 
 ## What it will do
 - Extract user and admin events from Keycloak's Admin REST API every 15
@@ -130,8 +132,36 @@ python -m pipeline bigquery-check --start-date 2026-12-19 --end-date 2026-12-23
 ```
 
 ## Measured results
-Not measured yet. Every number here will come from a dated run recorded in
-[bench/results/](bench/README.md).
+Measured on 2026-12-23 on one machine (4 vCPU, 15.7 GiB RAM, everything in
+Docker Compose), with **synthetic data only**. The commands, raw output and
+machine details are in
+[bench/results/2026-12-23-m8-measurements/](bench/results/2026-12-23-m8-measurements/README.txt).
+Correctness is checked event by event against Keycloak's own event tables
+([bench/m8/reconcile.py](bench/m8/reconcile.py)).
+
+| What | Result |
+|---|---|
+| Long session | 4 hours: normal traffic, plus each hour a 10x spike and a brute-force attack; one password spray. 16 scheduled runs, 16 succeeded on the first try. 31,691 events loaded. |
+| Rows inserted per 15-minute run | normal: p50 760, max 836 (n = 8); spike: p50 5,563, max 5,740 (n = 4) |
+| Seconds per run (pipeline work) | normal: p50 1.37, max 1.49; spike: p50 2.60, max 3.26; all 16: p50 1.49 |
+| Seconds per step, all 16 runs (p50 / max) | extract 0.17 / 0.79, transform 0.19 / 0.44, load 0.10 / 0.27 |
+| Event to warehouse (load latency) | p50 5.9 min, p95 13.3 min (n = 31,691); set mostly by the 15-minute schedule |
+| Quarantine | 50 known-bad events injected into Keycloak (10 cases, 5 each): 50 quarantined with exactly the expected rules, 0 loaded. Organic traffic: 0 quarantined. Share over the session: 50 of 31,741 (0.158%), all injected |
+| Same window run twice | 6,184 events: 0 inserted, 6,184 unchanged, both times; 0 duplicate keys |
+| Crash between load and watermark update (and at 3 other checkpoints) | process killed with `os._exit(9)` on 6,586 real events: nothing kept every time; the next load completed; 0 duplicates, 0 missing (3 repetitions) |
+| Late events (written into Keycloak after the watermark passed them) | 2 min behind the watermark: picked up by the next run's overlap. 23 min to 3½ days behind: missed, found by the reconcile, and loaded by a backfill (exactly 5 each). The summaries changed at the next hourly rebuild inside the 3-day lookback; an older day needed the manual rebuild |
+| Backfill | 11,805 events over 5 days into an empty database: 2.31–2.56 s (3 runs); 0 duplicates, 0 missing; a second backfill inserted 0 |
+| After the session | Keycloak 44,172 events = 44,122 loaded + 50 quarantined; 0 duplicates, 0 missing, 0 extra |
+| Dashboard queries (as the read-only role, 3-day range) | slowest panel p95 13.8 ms; fact-table panels read 2 of 5 day partitions |
+| Detection | every brute-force run against an enabled account (4) and the spray were flagged. Spike mode also produced 24 false brute-force findings (see below) |
+| BigQuery | not measured yet (not connected) |
+
+**Known issue found by M8.** The simulator's spike replays normal traffic at
+10x the rate over the same 60 synthetic residents: each one makes about 33
+visits in 10 minutes. Ordinary typos then reach the brute-force threshold (10
+failures in 10 minutes), which produced 24 false findings, all during spikes.
+None peaked outside a spike. Not changed yet; see
+[detections_analysis.txt](bench/results/2026-12-23-m8-measurements/detections_analysis.txt).
 
 ## Roadmap
 | Milestone | Scope | Status |
@@ -144,7 +174,7 @@ Not measured yet. Every number here will come from a dated run recorded in
 | M5 | Airflow DAG 1, backfill, retries and alerts, maintenance DAG, DAG import test | done |
 | M6 | BigQuery copy (optional, sandbox), change detection per day | done (real BigQuery run not measured yet) |
 | M7 | Summaries, suspicious activity, DAG 2, Grafana dashboard | done |
-| M8 | Measurements | not started |
+| M8 | Measurements | done (BigQuery not measured yet) |
 | M9 | Final docs and demo | not started |
 
 ## Repo map
