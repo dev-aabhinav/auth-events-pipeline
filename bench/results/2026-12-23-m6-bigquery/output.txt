@@ -1,0 +1,69 @@
+# M6 raw output, 2026-12-23 (UTC). All data synthetic.
+
+## Machine
+4
+               total        used        free      shared  buff/cache   available
+Mem:              15           2          12           0           1          13
+Docker 29.9.3
+Linux 6.18.44-fc-v5705
+
+## Library versions (host venv and Airflow image)
+google-auth              2.63.7
+google-cloud-bigquery    3.47.1
+google-auth                               2.63.3
+google-cloud-bigquery                     3.47.1
+No broken requirements found.
+
+## $ ruff check . && ruff format --check . && mypy
+All checks passed!
+102 files already formatted
+Success: no issues found in 31 source files
+
+## $ pytest
+222 passed, 1 skipped, 63 deselected in 2.43s
+
+## $ pytest -m integration
+63 passed, 1 skipped, 222 deselected in 12.45s
+
+## $ pytest -m integration tests/integration/test_bigquery_sync.py -v
+============================== 10 passed in 0.85s ==============================
+
+## DAG tests inside the Airflow image
+8 passed in 5.12s
+
+## Mutation checks (each change applied alone, then reverted)
+### sed 's/event_key || '|' || (extract(epoch FROM updated_at) \* 1000000)::bigint,/event_key,/'
+14 passed in 0.62s
+FAILED tests/integration/test_bigquery_sync.py::test_only_changed_days_are_copied_again
+1 failed, 9 passed in 0.84s
+### sed 's/conn.execute("SELECT pg_advisory_unlock(%s)", (SYNC_LOCK_ID,))/pass/'
+14 passed in 0.42s
+>       assert held == [1, 0]  # released even though the load failed
+FAILED tests/integration/test_bigquery_sync.py::test_only_one_sync_at_a_time
+1 failed, 9 passed in 0.76s
+### sed 's/WriteDisposition.WRITE_TRUNCATE/WriteDisposition.WRITE_APPEND/'
+1 failed, 13 passed in 0.52s
+10 passed in 0.69s
+
+## Migration applied by the pipeline-migrate service (docker compose up -d, 09:17Z)
+{"applied": ["004_bigquery_sync_state.sql"]}
+
+## Scheduled run 09:15Z: task states
+extract success
+load success
+sync_bigquery skipped
+BigQuery not configured (BIGQUERY_PROJECT is empty)
+
+## $ python -m pipeline bigquery-sync   (BIGQUERY_PROJECT empty)
+BigQuery is not configured: set BIGQUERY_PROJECT and GOOGLE_APPLICATION_CREDENTIALS (docs/RUNBOOK.md)
+exit=1
+
+## Functional sync over the live warehouse data with FakeBigQuery (run at 09:22Z)
+# $ PYTHONPATH=$PWD python bench/results/2026-12-23-m6-bigquery/fake_sync.py   (.env loaded, WAREHOUSE_HOST=localhost WAREHOUSE_PORT=5433)
+first sync {"days_copied": 4, "rows_copied": 8284, "seconds": 0.345}
+second sync (nothing changed) {"days_copied": 0, "rows_copied": 0, "seconds": 0.017}
+per day postgres vs fake bigquery: {"2026-12-19": [1482, 1482], "2026-12-20": [984, 984], "2026-12-21": [2370, 2370], "2026-12-23": [3448, 3448]}
+all days match: True | total rows 8284 8284
+duplicate keys in copy: 0
+NDJSON payload bytes, all days: 6708540
+bigquery_sync_state reset: 0
