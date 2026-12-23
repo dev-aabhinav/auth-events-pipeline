@@ -25,22 +25,15 @@ import argparse
 import json
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
-from pipeline.config import Settings, load_settings
+from pipeline.config import load_settings
 from pipeline.db import connect, migrate
-from pipeline.keycloak_client import KeycloakClient
+from pipeline.keycloak_client import client_from_settings
 from pipeline.run_extract import run_extract
 from pipeline.run_pipeline import run_load, run_pipeline
 from pipeline.run_transform import run_transform, user_lookup
-
-INTERVAL = timedelta(minutes=15)
-
-
-def last_full_interval(now: datetime) -> tuple[datetime, datetime]:
-    """The most recent complete 15-minute interval before `now` (UTC)."""
-    floored = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
-    return floored - INTERVAL, floored
+from pipeline.window import last_full_interval
 
 
 def _utc(text: str) -> datetime:
@@ -48,17 +41,6 @@ def _utc(text: str) -> datetime:
     if value.tzinfo is None:
         raise argparse.ArgumentTypeError(f"time zone required: {text}")
     return value.astimezone(UTC)
-
-
-def _client(settings: Settings) -> KeycloakClient:
-    return KeycloakClient(
-        settings.keycloak_url,
-        settings.keycloak_realm,
-        settings.pipeline_client_id,
-        settings.pipeline_client_secret,
-        timeout_s=settings.http_timeout_seconds,
-        max_attempts=settings.http_max_attempts,
-    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -88,7 +70,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(json.dumps({"applied": migrate(conn)}))
             return 0
         if args.command == "transform":
-            users = user_lookup(_client(settings).list_users())
+            users = user_lookup(client_from_settings(settings).list_users())
             result = run_transform(settings, conn, args.run_id, users)
             for t in result.streams:
                 print(json.dumps({"run_id": args.run_id, **asdict(t)}))
@@ -97,7 +79,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(json.dumps({"sample_row": row}, default=str))
             return 0
         if args.command == "load":
-            users = user_lookup(_client(settings).list_users())
+            users = user_lookup(client_from_settings(settings).list_users())
             loaded = run_load(settings, conn, args.run_id, users)
             print(json.dumps({"run_id": args.run_id, "counts": asdict(loaded.counts),
                               "quarantined": loaded.quarantined,
@@ -109,13 +91,25 @@ def main(argv: Sequence[str] | None = None) -> int:
         run_id = args.run_id or f"manual__{now.strftime('%Y%m%dT%H%M%SZ')}"
         if args.command == "run":
             outcome = run_pipeline(
-                settings, conn, _client(settings), run_id, start, end, backfill=args.backfill
+                settings,
+                conn,
+                client_from_settings(settings),
+                run_id,
+                start,
+                end,
+                backfill=args.backfill,
             )
             print(json.dumps({"run_id": run_id, "attempt": outcome.attempt,
                               **outcome.metrics()}))  # fmt: skip
             return 0
         results = run_extract(
-            settings, conn, _client(settings), run_id, start, end, backfill=args.backfill
+            settings,
+            conn,
+            client_from_settings(settings),
+            run_id,
+            start,
+            end,
+            backfill=args.backfill,
         )
         for r in results:
             print(json.dumps({"run_id": run_id, **asdict(r)}, default=str))

@@ -29,7 +29,7 @@ from pipeline.run_pipeline import NothingLandedError, run_load, run_pipeline
 from pipeline.state import get_watermark
 from pipeline.window import ExtractWindow, to_epoch_ms
 from tests.unit import events as ev
-from tests.unit.fakes import FakeKeycloak
+from tests.unit.fakes import FakeKeycloak, FakeKeycloakWithUsers
 
 pytestmark = pytest.mark.integration
 
@@ -53,11 +53,6 @@ def empty_tables(conn: psycopg.Connection[Any]) -> Iterator[None]:
     conn.execute(f"TRUNCATE {TABLES}")
     yield
     conn.execute(f"TRUNCATE {TABLES}")
-
-
-class FakeKeycloakWithUsers(FakeKeycloak):
-    def list_users(self, page_size: int = 100) -> list[dict[str, Any]]:
-        return [{"id": i, "username": n} for i, n in ev.USERS.items()]
 
 
 def at(when: datetime, n: int, make: Any = ev.login) -> dict[str, Any]:

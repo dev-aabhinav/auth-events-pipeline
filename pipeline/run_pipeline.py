@@ -46,6 +46,18 @@ class LoadResult:
     def quarantined(self) -> int:
         return sum(s.quarantined for s in self.streams)
 
+    def metrics(self, events_extracted: int, extract_seconds: float) -> dict[str, Any]:
+        """The values stored in pipeline_runs, given what the extract step reported."""
+        return {
+            "events_extracted": events_extracted,
+            "rows_inserted": self.counts.inserted,
+            "rows_updated": self.counts.updated,
+            "rows_unchanged": self.counts.unchanged,
+            "rows_quarantined": self.quarantined,
+            "watermarks": self.watermarks,
+            "step_seconds": {"extract": extract_seconds, **self.seconds},
+        }
+
 
 @dataclass(frozen=True)
 class PipelineResult:
@@ -56,16 +68,10 @@ class PipelineResult:
 
     def metrics(self) -> dict[str, Any]:
         """The values stored in pipeline_runs for this run."""
-        extract_seconds = round(sum(s.seconds for s in self.extract), 3)
-        return {
-            "events_extracted": sum(s.events for s in self.extract),
-            "rows_inserted": self.load.counts.inserted,
-            "rows_updated": self.load.counts.updated,
-            "rows_unchanged": self.load.counts.unchanged,
-            "rows_quarantined": self.load.quarantined,
-            "watermarks": self.load.watermarks,
-            "step_seconds": {"extract": extract_seconds, **self.load.seconds},
-        }
+        return self.load.metrics(
+            events_extracted=sum(s.events for s in self.extract),
+            extract_seconds=round(sum(s.seconds for s in self.extract), 3),
+        )
 
 
 def run_load(

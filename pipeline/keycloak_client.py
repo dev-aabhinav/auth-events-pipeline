@@ -21,6 +21,8 @@ from typing import Any
 
 import requests
 
+from pipeline.config import Settings
+
 # Statuses that mean "try again later", not "your request is wrong".
 RETRYABLE_STATUSES = frozenset({429, 500, 502, 503, 504})
 
@@ -180,3 +182,15 @@ class KeycloakClient:
             if len(page) < page_size:
                 return users
             first += page_size
+
+
+def client_from_settings(settings: Settings) -> KeycloakClient:
+    """The Admin API client configured from Settings (used by the CLI and the DAGs)."""
+    return KeycloakClient(
+        settings.keycloak_url,
+        settings.keycloak_realm,
+        settings.pipeline_client_id,
+        settings.pipeline_client_secret,
+        timeout_s=settings.http_timeout_seconds,
+        max_attempts=settings.http_max_attempts,
+    )

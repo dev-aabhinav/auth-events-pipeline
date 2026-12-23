@@ -80,3 +80,17 @@ def compute_window(
     elif initial_lookback is not None:
         base = min(interval_start, interval_end - initial_lookback)
     return ExtractWindow(start=base - overlap, end=interval_end)
+
+
+# The schedule's interval length: Airflow DAG 1 runs every 15 minutes.
+INTERVAL = timedelta(minutes=15)
+
+
+def last_full_interval(now: datetime) -> tuple[datetime, datetime]:
+    """The most recent complete 15-minute interval before `now` (UTC).
+
+    Used by the CLI when no --start/--end is given, and by Airflow manual runs,
+    which in Airflow 3 have no data interval of their own.
+    """
+    floored = now.replace(minute=now.minute - now.minute % 15, second=0, microsecond=0)
+    return floored - INTERVAL, floored

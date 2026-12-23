@@ -1,4 +1,4 @@
-"""Unit tests for the pipeline CLI helpers."""
+"""Unit tests for the CLI's default interval (pipeline.window.last_full_interval)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from pipeline.__main__ import last_full_interval
+from pipeline.window import last_full_interval
 
 
 @pytest.mark.parametrize(

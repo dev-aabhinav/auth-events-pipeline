@@ -71,3 +71,20 @@ def fail_run(conn: psycopg.Connection[Any], run_id: str, error: BaseException) -
             WHERE run_id = %s""",
         (message, run_id),
     )
+
+
+def resume_run(conn: psycopg.Connection[Any], run_id: str) -> None:
+    """Mark an existing run as running again, without counting a new attempt.
+
+    Used by the Airflow `load` task: the run row was created by `extract`
+    (start_run). If `load` failed and Airflow retries it, the row must go back
+    from "failed" to "running", but extraction did not start again, so
+    `attempt` stays. A run id with no row is an error: load never runs alone.
+    """
+    cur = conn.execute(
+        """UPDATE pipeline_runs SET status = 'running', finished_at = NULL, error = NULL
+            WHERE run_id = %s""",
+        (run_id,),
+    )
+    if cur.rowcount != 1:
+        raise LookupError(f"no pipeline_runs row for run {run_id!r}: extract must run first")

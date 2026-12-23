@@ -15,6 +15,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from tests.unit import events as ev
+
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "keycloak"
 
 
@@ -51,3 +53,10 @@ class FakeKeycloak:
         first = int(params.get("first", 0))
         limit = int(params.get("max", 100))
         return selected[first:] if limit < 0 else selected[first : first + limit]
+
+
+class FakeKeycloakWithUsers(FakeKeycloak):
+    """Also serves the user list (what a full run needs: KeycloakReader)."""
+
+    def list_users(self, page_size: int = 100) -> list[dict[str, Any]]:
+        return [{"id": i, "username": n} for i, n in ev.USERS.items()]
