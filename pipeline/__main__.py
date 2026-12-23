@@ -13,10 +13,16 @@
     run [--start T --end T]          the whole pipeline for one interval:
         [--run-id ID] [--backfill]   extract, transform, load; recorded in
                                      pipeline_runs
+    bigquery-sync                    copy changed days to BigQuery (needs
+        [--start-date D --end-date D]  BIGQUERY_PROJECT and a key file); with
+                                     dates, re-copy exactly those days
+    bigquery-check --start-date D --end-date D
+                                     rows per day, PostgreSQL vs BigQuery
 
 Without --start/--end, extract and run cover the last full 15-minute interval
 (e.g. at 10:52 it covers [10:30, 10:45)), like the Airflow schedule will.
 Times are ISO 8601 and must include a time zone, e.g. 2026-12-20T10:30:00Z.
+Dates are YYYY-MM-DD (UTC days); both ends are included.
 """
 
 from __future__ import annotations
@@ -25,7 +31,7 @@ import argparse
 import json
 from collections.abc import Sequence
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from pipeline.config import load_settings
 from pipeline.db import connect, migrate
@@ -41,6 +47,17 @@ def _utc(text: str) -> datetime:
     if value.tzinfo is None:
         raise argparse.ArgumentTypeError(f"time zone required: {text}")
     return value.astimezone(UTC)
+
+
+def _days(start: date | None, end: date | None) -> list[date] | None:
+    """All days start..end inclusive; None when no range was given."""
+    if start is None and end is None:
+        return None
+    if start is None or end is None:
+        raise SystemExit("give both --start-date and --end-date")
+    if end < start:
+        raise SystemExit("--end-date is before --start-date")
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -62,10 +79,41 @@ def main(argv: Sequence[str] | None = None) -> int:
     rn.add_argument("--end", type=_utc)
     rn.add_argument("--run-id")
     rn.add_argument("--backfill", action="store_true", help="ignore the watermark")
+    bs = sub.add_parser("bigquery-sync", help="copy changed days to BigQuery")
+    bs.add_argument("--start-date", type=date.fromisoformat)
+    bs.add_argument("--end-date", type=date.fromisoformat)
+    bc = sub.add_parser("bigquery-check", help="compare rows per day with BigQuery")
+    bc.add_argument("--start-date", type=date.fromisoformat, required=True)
+    bc.add_argument("--end-date", type=date.fromisoformat, required=True)
     args = parser.parse_args(argv)
 
     settings = load_settings()
+    if args.command.startswith("bigquery") and not settings.bigquery_enabled:
+        raise SystemExit("BigQuery is not configured: set BIGQUERY_PROJECT and "
+                         "GOOGLE_APPLICATION_CREDENTIALS (docs/RUNBOOK.md)")  # fmt: skip
     with connect(settings) as conn:
+        if args.command == "bigquery-sync":
+            from pipeline import bigquery_sync as bq  # imported only when used
+
+            synced = bq.sync_bigquery(
+                settings,
+                conn,
+                bq.client_from_settings(settings),
+                today=datetime.now(UTC).date(),
+                days=_days(args.start_date, args.end_date),
+            )
+            print(json.dumps(synced.summary()))
+            return 0
+        if args.command == "bigquery-check":
+            from pipeline import bigquery_sync as bq
+
+            days = _days(args.start_date, args.end_date) or []
+            counts = bq.compare_daily_counts(
+                settings, conn, bq.client_from_settings(settings), days[0], days[-1]
+            )
+            for day_counts in counts:
+                print(json.dumps(day_counts))
+            return 0 if all(c["match"] for c in counts) else 1
         if args.command == "migrate":
             print(json.dumps({"applied": migrate(conn)}))
             return 0
