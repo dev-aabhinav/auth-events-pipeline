@@ -7,7 +7,7 @@
 # M2: the warehouse database (raw landing, pipeline state).
 # M5: Airflow (metadata DB, init, api-server, scheduler, DAG processor) and a
 #     one-shot service that applies the warehouse migrations.
-# Grafana is added in a later milestone.
+# M7: Grafana (provisioned data source and dashboard, read-only database role).
 
 name: auth-events-pipeline
 
@@ -204,10 +204,85 @@ services:
       # load_settings() checks every required secret, even for migrate.
       PIPELINE_CLIENT_SECRET: ${PIPELINE_CLIENT_SECRET:?set PIPELINE_CLIENT_SECRET in .env}
       IP_HASH_KEY: ${IP_HASH_KEY:?set IP_HASH_KEY in .env}
+      # Password for the read-only role Grafana uses (migration 005).
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?set DASHBOARD_DB_PASSWORD in .env}
     depends_on:
       warehouse-db:
         condition: service_healthy
     restart: "no"
+
+  # --- Command line (M7) --------------------------------------------------------
+  # The pipeline CLI with the settings it needs as plain environment variables
+  # (the Airflow containers hold them as Connections, which the CLI doesn't
+  # read). Profile "cli": `docker compose up` never starts it. Use:
+  #   docker compose run --rm pipeline summaries --day 2026-12-20 --days 5
+  pipeline:
+    image: auth-events-pipeline-airflow:local
+    profiles: ["cli"]
+    entrypoint: ["python", "-m", "pipeline"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-demo}
+      PIPELINE_CLIENT_ID: ${PIPELINE_CLIENT_ID:-pipeline-extractor}
+      PIPELINE_CLIENT_SECRET: ${PIPELINE_CLIENT_SECRET:?set PIPELINE_CLIENT_SECRET in .env}
+      WAREHOUSE_HOST: warehouse-db
+      WAREHOUSE_PORT: "5432"
+      WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
+      WAREHOUSE_USER: ${WAREHOUSE_USER:-pipeline}
+      WAREHOUSE_PASSWORD: ${WAREHOUSE_PASSWORD:?set WAREHOUSE_PASSWORD in .env}
+      IP_HASH_KEY: ${IP_HASH_KEY:?set IP_HASH_KEY in .env}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:-}
+      BIGQUERY_PROJECT: ${BIGQUERY_PROJECT:-}
+      BIGQUERY_DATASET: ${BIGQUERY_DATASET:-auth_events}
+      BIGQUERY_LOCATION: ${BIGQUERY_LOCATION:-US}
+      BIGQUERY_SYNC_LOOKBACK_DAYS: ${BIGQUERY_SYNC_LOOKBACK_DAYS:-30}
+      GOOGLE_APPLICATION_CREDENTIALS: ${BIGQUERY_PROJECT:+/opt/airflow/secrets/gcp-key.json}
+    volumes:
+      - ./secrets:/opt/airflow/secrets:ro
+    depends_on:
+      warehouse-db:
+        condition: service_healthy
+    restart: "no"
+
+  # --- Grafana (M7) -------------------------------------------------------------
+  # Dashboards over the warehouse. Everything is provisioned from files in
+  # deploy/grafana, so a fresh `docker compose up` shows the dashboard with no
+  # clicking. It reads through the `dashboard_reader` role (SELECT only).
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # No calls home: no usage reporting, update checks or news feed.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/auth-events.json
+      # Read by the data source file (${...} is expanded by Grafana).
+      WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?set DASHBOARD_DB_PASSWORD in .env}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      warehouse-db:
+        condition: service_healthy
+      pipeline-migrate:
+        # The role and its password exist before Grafana first connects.
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
 
   # --- Airflow ----------------------------------------------------------------
   # Airflow's own metadata database (DAG runs, task states, users), separate
@@ -307,3 +382,4 @@ volumes:
   warehouse-db-data:
   airflow-db-data:
   airflow-logs:
+  grafana-data:

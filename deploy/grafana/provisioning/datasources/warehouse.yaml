@@ -1,0 +1,23 @@
+# Grafana reads this at startup and creates the data source (no clicking).
+# It logs in as `dashboard_reader`: SELECT on the fact, summary and run tables
+# only (migration 005, ADR 0027). The password comes from the environment
+# (DASHBOARD_DB_PASSWORD in .env); Grafana expands ${...} in these files.
+apiVersion: 1
+
+datasources:
+  - name: Warehouse
+    uid: warehouse
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: warehouse-db:5432
+    user: dashboard_reader
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ${WAREHOUSE_DB}
+      sslmode: disable            # same Docker network, never leaves the host
+      postgresVersion: 1500       # Grafana's newest setting; the server is 18
+      timescaledb: false
+      maxOpenConns: 5
+    secureJsonData:
+      password: ${DASHBOARD_DB_PASSWORD}
