@@ -127,7 +127,10 @@ services:
     volumes:
       - ./deploy/keycloak:/opt/keycloak/data/import:ro
     ports:
-      - "8080:8080"
+      # Published on 127.0.0.1 only by default: Docker's published ports go
+      # around host firewalls such as ufw, so the bind address is what keeps
+      # a port private. Set PUBLISH_ADDRESS=0.0.0.0 in .env to open it up.
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:8080:8080"
     depends_on:
       keycloak-db:
         condition: service_healthy
@@ -178,7 +181,7 @@ services:
     ports:
       # Host port 5433 (not 5432) so it never clashes with a PostgreSQL you
       # may already run on your machine. Inside Compose it is warehouse-db:5432.
-      - "5433:5432"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -254,7 +257,13 @@ services:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Off by default. The public demo VM turns on anonymous read-only
+      # viewing and turns off every way to log in (deploy/vm, ADR 0029).
+      GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS_VIEWING:-false}
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_ANONYMOUS_HIDE_VERSION: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: ${GRAFANA_DISABLE_LOGIN:-false}
+      GF_AUTH_BASIC_ENABLED: ${GRAFANA_BASIC_AUTH:-true}
       # No calls home: no usage reporting, update checks or news feed.
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -265,7 +274,8 @@ services:
       WAREHOUSE_DB: ${WAREHOUSE_DB:-warehouse}
       DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?set DASHBOARD_DB_PASSWORD in .env}
     ports:
-      - "3000:3000"
+      # Its own setting, so the demo VM can make Grafana alone public.
+      - "${GRAFANA_PUBLISH_ADDRESS:-127.0.0.1}:3000:3000"
     volumes:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -329,7 +339,7 @@ services:
     command: api-server
     ports:
       # 8081 on the host because Keycloak already uses 8080.
-      - "8081:8080"
+      - "${PUBLISH_ADDRESS:-127.0.0.1}:8081:8080"
     healthcheck:
       test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
       interval: 15s
