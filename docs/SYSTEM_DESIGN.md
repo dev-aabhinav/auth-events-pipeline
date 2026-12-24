@@ -173,7 +173,14 @@ would appear:
 - **Least privilege.** Grafana uses `dashboard_reader`, which has SELECT on
   named tables and safe columns only, and nothing on raw data.
 - **Secrets.** All from `.env` (git-ignored) or Airflow connections;
-  `.env.example` has placeholders only (ADR 0014).
+  `.env.example` has placeholders only (ADR 0014). `deploy/vm/make_env.py`
+  generates them where they're used.
+- **Network exposure (ADR 0029).** Every port binds to 127.0.0.1 by default,
+  because Docker's published ports bypass host firewalls. On the public demo
+  VM only Grafana is exposed, as an anonymous read-only viewer with every
+  login method off. Its role has a 5 s statement timeout and 10 connections
+  at most, since a viewer can send its own SELECT. Tested: a 30 s query was
+  cancelled at 5.0 s, and `raw_events` was denied.
 
 ## 9. Trade-offs I would revisit
 - **Detection thresholds were tuned against the simulator.** M8 showed the

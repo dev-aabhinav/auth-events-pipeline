@@ -69,7 +69,7 @@ scheduler, DAG processor) running the pipeline every 15 minutes and the
 summaries every hour, and Grafana.
 
 ```bash
-cp .env.example .env        # then replace every CHANGE_ME with a random value
+python3 deploy/vm/make_env.py   # writes .env from .env.example with new random secrets
 docker compose up -d --build
 docker compose ps           # all healthy; airflow-init and pipeline-migrate exit 0
 ```
@@ -82,6 +82,16 @@ docker compose ps           # all healthy; airflow-init and pipeline-migrate exi
   `.env`); the `demo` realm's **Events** tab shows the generated traffic.
 - Operating it (health queries, alerts, backfills, failures):
   [docs/RUNBOOK.md](docs/RUNBOOK.md).
+- Every port is published on 127.0.0.1 only (`PUBLISH_ADDRESS` in `.env`).
+
+**Public demo on a free VM.** `deploy/vm/` turns a fresh Ubuntu 24.04 VM
+(Oracle Cloud Always Free, Arm) into the running demo at first boot:
+- Grafana is public, read-only and has no login;
+- everything else is reachable only through SSH;
+- secrets are generated on the VM.
+
+Steps, costs and what was tested: [docs/DEPLOY_VM.md](docs/DEPLOY_VM.md)
+(ADR 0029). Not yet run on a real Oracle VM.
 
 Backfill a past range through Airflow (4 runs, 09:00–10:00):
 ```bash
@@ -202,6 +212,7 @@ Correctness is checked event by event against Keycloak's own event tables
 | M7 | Summaries, suspicious activity, DAG 2, Grafana dashboard | done |
 | M8 | Measurements | done (BigQuery not measured yet) |
 | M9 | Spike fix and re-measure, system design, final docs, demo | done |
+| M9 (deploy) | One-VM public demo kit (Oracle Always Free) | ready and tested locally; not yet run on Oracle |
 
 ## Repo map
 | Path | Contents |
@@ -213,9 +224,9 @@ Correctness is checked event by event against Keycloak's own event tables
 | `scripts/` | Developer tools (recording API fixtures) |
 | `tests/` | `unit/` (no network, recorded Keycloak fixtures), `integration/` (Docker stack), `dags/` (inside the Airflow image) |
 | `bench/` | Measurement scripts (`bench/m8/`: reconcile against Keycloak, session driver, run stats, injection, backfill and crash, dashboard timings, detections) and dated raw results |
-| `deploy/` | Keycloak realm import, Dockerfiles, Grafana provisioning and dashboard (`deploy/grafana/`) |
+| `deploy/` | Keycloak realm import, Dockerfiles, Grafana provisioning and dashboard (`deploy/grafana/`), public demo VM kit (`deploy/vm/`) |
 | `docker-compose.yml` | The whole local stack |
-| `docs/` | System design, architecture, data model, data quality, idempotency and late data, runbook, ADRs |
+| `docs/` | System design, architecture, data model, data quality, idempotency and late data, runbook, VM deployment, ADRs |
 | `secrets/` | Not in git: your local service-account key (`gcp-key.json`) |
 
 ## License

@@ -11,7 +11,7 @@ All data is synthetic (ADR 0016).
 
 ## Start, stop, look around
 ```bash
-cp .env.example .env              # replace every CHANGE_ME (see the comments for generators)
+python3 deploy/vm/make_env.py     # .env with new random secrets (never overwrites an existing .env)
 docker compose up -d --build      # whole stack; Airflow DAGs start unpaused
 docker compose ps                 # every service "healthy"; *-init / pipeline-migrate "Exited (0)"
 docker compose down               # stop (volumes keep all data)
@@ -22,6 +22,9 @@ docker compose down               # stop (volumes keep all data)
 | Airflow UI | http://localhost:8081 (`AIRFLOW_ADMIN_USERNAME` / `AIRFLOW_ADMIN_PASSWORD`) |
 | Keycloak admin console | http://localhost:8080 (`admin` / `KC_BOOTSTRAP_ADMIN_PASSWORD`) |
 | Warehouse | `localhost:5433`, database `warehouse`, user `pipeline` |
+
+Every port is published on 127.0.0.1 only. On the public demo VM, see
+[DEPLOY_VM.md](DEPLOY_VM.md) for the SSH tunnel.
 
 After changing `pipeline/` code, rebuild: `docker compose up -d --build`.
 DAG files in `dags/` are re-parsed automatically.

@@ -34,5 +34,6 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0026](0026-bigquery-copy-by-day-partition.md) | BigQuery is a copy of PostgreSQL: changed days found by fingerprint, each replaced with a `WRITE_TRUNCATE` load job (sandbox: no DML) | Accepted (refines 0008) |
 | [0027](0027-summaries-suspicious-activity-and-dashboard.md) | Summaries rebuilt by day (3-day lookback, hourly, one transaction); sliding-window brute-force and spray rules; Grafana through a read-only role | Accepted |
 | [0028](0028-spike-adds-people-not-speed.md) | A traffic spike is 10× the people at the normal per-person rate, not the same people 10× faster; rule thresholds unchanged | Accepted (refines 0016) |
+| [0029](0029-public-demo-vm.md) | Public demo on one free Oracle VM: only a read-only, login-less Grafana is public; ports bound to 127.0.0.1; dashboard role timeout and connection cap | Accepted |
 
 Planned, written in the milestone where they can be verified: none open.
