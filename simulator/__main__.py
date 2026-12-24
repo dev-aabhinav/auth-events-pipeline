@@ -1,6 +1,6 @@
 """Command line for the simulator:  python -m simulator <command>
 
-    seed                      create the fake residents (safe to repeat)
+    seed                      create the fake residents and the spike crowd (safe to repeat)
     run --mode MODE           run one scenario: normal, spike, quiet, brute-force, spray, admin
     forever                   seed, then normal traffic in 10-minute chunks, forever
 
@@ -19,7 +19,7 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 
-from simulator.identity import Resident, make_residents
+from simulator.identity import Resident
 from simulator.keycloak import KeycloakApi
 from simulator.runner import Runner, seed_residents
 from simulator.scenarios import (
@@ -30,6 +30,7 @@ from simulator.scenarios import (
     plan_quiet,
     plan_spike,
     plan_spray,
+    spike_crowd,
 )
 
 MODES = ("normal", "spike", "quiet", "brute-force", "spray", "admin")
@@ -49,12 +50,13 @@ def build_plan(
     minutes: float,
     rate: float,
     brute_force_success: bool = False,
+    crowd: Sequence[Resident] = (),
 ) -> list[Action]:
     duration_s = minutes * 60
     if mode == "normal":
         return plan_normal(rng, residents, duration_s, rate)
     if mode == "spike":
-        return plan_spike(rng, residents, duration_s, rate)
+        return plan_spike(rng, crowd or residents, duration_s, rate)
     if mode == "quiet":
         return plan_quiet(rng, residents, duration_s)
     if mode == "brute-force":
@@ -95,20 +97,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     user_password = _required("SIM_USER_PASSWORD")
     base_seed = int(os.environ.get("SIM_SEED", "42"))
-    # Residents depend only on SIM_SEED, so every command agrees on who exists.
-    residents = make_residents(int(os.environ.get("SIM_RESIDENTS", "60")), seed=base_seed)
+    # People depend only on SIM_SEED, so every command agrees on who exists.
+    # The regular residents are the first SIM_RESIDENTS of the spike crowd.
+    regulars = int(os.environ.get("SIM_RESIDENTS", "60"))
+    crowd = spike_crowd(regulars, seed=base_seed)
+    residents = crowd[:regulars]
     default_rate = float(os.environ.get("SIM_VISITS_PER_MINUTE", "20"))
     runner = Runner(api, user_password)
 
     if args.command == "seed":
-        created = seed_residents(api, residents, user_password)
-        print(json.dumps({"seeded": created, "residents": len(residents)}), flush=True)
+        created = seed_residents(api, crowd, user_password)
+        print(json.dumps({"seeded": created, "people": len(crowd)}), flush=True)
         return 0
 
     if args.command == "run":
         rng = random.Random(base_seed if args.seed is None else args.seed)
         plan = build_plan(
-            args.mode, rng, residents, args.minutes, args.rate or default_rate, args.success
+            args.mode, rng, residents, args.minutes, args.rate or default_rate, args.success, crowd
         )
         started = time.monotonic()
         _report(args.mode, runner.run(plan), started)
@@ -117,8 +122,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     # forever: seed (retrying while Keycloak finishes starting), then loop.
     for attempt in range(1, 11):
         try:
-            created = seed_residents(api, residents, user_password)
-            print(json.dumps({"seeded": created, "residents": len(residents)}), flush=True)
+            created = seed_residents(api, crowd, user_password)
+            print(json.dumps({"seeded": created, "people": len(crowd)}), flush=True)
             break
         except Exception as err:  # Keycloak not ready yet: wait and retry
             print(f"seed attempt {attempt} failed: {err}", flush=True)

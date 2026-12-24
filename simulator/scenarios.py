@@ -127,15 +127,35 @@ def plan_normal(
     return sorted(actions, key=lambda a: a.at)
 
 
+SPIKE_MULTIPLIER = 10
+
+
 def plan_spike(
     rng: random.Random,
-    residents: Sequence[Resident],
+    crowd: Sequence[Resident],
     duration_s: float,
     visits_per_minute: float,
-    multiplier: float = 10.0,
+    multiplier: float = SPIKE_MULTIPLIER,
 ) -> list[Action]:
-    """A traffic spike: the normal mix at `multiplier` times the usual rate."""
-    return plan_normal(rng, residents, duration_s, visits_per_minute * multiplier)
+    """A traffic spike: `multiplier` times the usual number of visits.
+
+    Pass a `crowd` of `multiplier` times the usual number of people (see
+    `spike_crowd`), so each person visits at their usual rate: a busy hour is
+    more people at the gate, not the same people coming back ten times as often.
+    (Until M9 the spike used the regular residents only; each of them then
+    visited about 33 times in 10 minutes, and ordinary typos crossed the
+    brute-force threshold: 24 false findings in the M8 session.)
+    """
+    return plan_normal(rng, crowd, duration_s, visits_per_minute * multiplier)
+
+
+def spike_crowd(residents: int, seed: int, multiplier: int = SPIKE_MULTIPLIER) -> list[Resident]:
+    """Everyone who may come during a spike: `multiplier` × `residents` people.
+
+    `make_residents` draws people in a fixed order, so the first `residents`
+    of the crowd are exactly the regular residents.
+    """
+    return make_residents(residents * multiplier, seed=seed)
 
 
 def plan_quiet(
