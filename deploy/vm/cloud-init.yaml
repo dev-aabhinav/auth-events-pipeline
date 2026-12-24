@@ -1,0 +1,10 @@
+#cloud-config
+# Paste this as the VM's "cloud-init script" (user data) when you create it.
+# At first boot it installs git, fetches this repository and runs
+# deploy/vm/setup.sh. Progress goes to /var/log/auth-events-setup.log.
+# No secrets are in here: setup.sh generates them on the VM.
+package_update: true
+packages:
+  - git
+runcmd:
+  - [bash, -c, "git clone -q https://github.com/dev-aabhinav/auth-events-pipeline.git /opt/auth-events-pipeline && bash /opt/auth-events-pipeline/deploy/vm/setup.sh >> /var/log/auth-events-setup.log 2>&1"]
