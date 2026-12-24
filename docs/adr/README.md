@@ -21,7 +21,7 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0013](0013-demo-hosting-local-compose.md) | Local Docker Compose + recorded demo | Accepted |
 | [0014](0014-configuration-and-secrets.md) | Config from env vars / Airflow connections, no secrets in git | Accepted |
 | [0015](0015-keycloak-events-api-behaviour.md) | Keycloak events API behaviour; page by time, not offset | Accepted (verified) |
-| [0016](0016-event-simulator-design.md) | Event simulator: real endpoints, synthetic identities, seeded plans | Accepted |
+| [0016](0016-event-simulator-design.md) | Event simulator: real endpoints, synthetic identities, seeded plans | Accepted (spike mode refined by 0028) |
 | [0017](0017-event-key.md) | Event key: `<stream>:<keycloak id>`, hash fallback | Accepted |
 | [0018](0018-watermark-and-extract-window.md) | Watermark = end of last loaded window; overlap; extract window | Accepted (refined by 0025) |
 | [0019](0019-raw-landing-table.md) | Raw landing: one row per API response in PostgreSQL | Accepted |
@@ -33,5 +33,6 @@ by writing a new ADR that supersedes the old one, never by silently editing it.
 | [0025](0025-watermark-never-jumps-a-gap.md) | The watermark moves only forward and only from a contiguous window | Accepted (refines 0018) |
 | [0026](0026-bigquery-copy-by-day-partition.md) | BigQuery is a copy of PostgreSQL: changed days found by fingerprint, each replaced with a `WRITE_TRUNCATE` load job (sandbox: no DML) | Accepted (refines 0008) |
 | [0027](0027-summaries-suspicious-activity-and-dashboard.md) | Summaries rebuilt by day (3-day lookback, hourly, one transaction); sliding-window brute-force and spray rules; Grafana through a read-only role | Accepted |
+| [0028](0028-spike-adds-people-not-speed.md) | A traffic spike is 10× the people at the normal per-person rate, not the same people 10× faster; rule thresholds unchanged | Accepted (refines 0016) |
 
 Planned, written in the milestone where they can be verified: none open.

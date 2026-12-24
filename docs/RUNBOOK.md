@@ -26,6 +26,15 @@ docker compose down               # stop (volumes keep all data)
 After changing `pipeline/` code, rebuild: `docker compose up -d --build`.
 DAG files in `dags/` are re-parsed automatically.
 
+The simulator creates its synthetic people when it starts: 60 regular
+residents plus the spike crowd, 600 in total (ADR 0028). Seeding is safe to
+repeat. On a stack created before M9, rebuild and seed once. Otherwise the
+540 new crowd members don't exist in Keycloak, and their spike logins come
+back as `user_not_found` failures:
+```bash
+docker compose up -d --build simulator && docker compose run --rm simulator seed
+```
+
 ## Is it healthy?
 ```sql
 -- Watermarks: should be at most ~15-30 minutes behind now.

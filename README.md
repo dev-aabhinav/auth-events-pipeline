@@ -11,7 +11,7 @@ tables and a **Grafana** dashboard.
 All data is **synthetic**: a simulator creates fake users and drives traffic
 through Keycloak's real endpoints. No real person's data is used.
 
-> Status: **M8, measured.** Events are read incrementally from
+> Status: **complete (M9).** Events are read incrementally from
 > Keycloak, landed raw, transformed (hashed IPs), validated (failures
 > quarantined with reasons) and upserted into a day-partitioned PostgreSQL
 > table, with the watermark moved in the same transaction. Airflow 3.4
@@ -25,9 +25,11 @@ through Keycloak's real endpoints. No real person's data is used.
 > Grafana dashboard shows them, reading through a SELECT-only database role.
 > M8 measured it over a 4-hour session, with crash, re-run, late-data and
 > backfill tests checked event by event against Keycloak: see
-> [Measured results](#measured-results). Final docs and the demo are next.
+> [Measured results](#measured-results). M9 fixed a false-alarm problem
+> the measurements found (in the simulator's spike shape, ADR 0028) and
+> re-measured. All data is synthetic.
 
-## What it will do
+## What it does
 - Extract user and admin events from Keycloak's Admin REST API every 15
   minutes, from a stored watermark minus an overlap window, paging through all
   results and keeping every raw response for replay.
@@ -56,8 +58,9 @@ flowchart LR
     D2 --> PG
     PG -->|read-only role| GF[Grafana]
 ```
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Decisions:
-[docs/adr/](docs/adr/README.md).
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Requirements, failure
+modes and how it would scale: [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
+Decisions: [docs/adr/](docs/adr/README.md).
 
 ## Quick start
 Requires Docker with Compose. What runs: Keycloak, its database, the traffic
@@ -90,7 +93,7 @@ Run a scenario on demand:
 ```bash
 docker compose run --rm simulator run --mode brute-force --minutes 1
 ```
-Other modes: `normal`, `spike`, `quiet`, `spray` (one IP, one wrong password on many accounts), `admin`.
+Other modes: `normal`, `spike` (10x the visits from a crowd of 10x the people, 600 by default, so each person's rate stays normal; ADR 0028), `quiet`, `spray` (one IP, one wrong password on many accounts), `admin`.
 After the next 15-minute load and the hourly summary run (at :07, or trigger
 `auth_events_daily_summary` in Airflow), the attack appears in the dashboard's
 *Suspicious activity* table.
@@ -153,15 +156,38 @@ Correctness is checked event by event against Keycloak's own event tables
 | Backfill | 11,805 events over 5 days into an empty database: 2.31–2.56 s (3 runs); 0 duplicates, 0 missing; a second backfill inserted 0 |
 | After the session | Keycloak 44,172 events = 44,122 loaded + 50 quarantined; 0 duplicates, 0 missing, 0 extra |
 | Dashboard queries (as the read-only role, 3-day range) | slowest panel p95 13.8 ms; fact-table panels read 2 of 5 day partitions |
-| Detection | every brute-force run against an enabled account (4) and the spray were flagged. Spike mode also produced 24 false brute-force findings (see below) |
+| Detection (M8, old spike shape) | every brute-force run against an enabled account (4) and the spray were flagged. Spike mode also produced 24 false brute-force findings (see below) |
 | BigQuery | not measured yet (not connected) |
 
-**Known issue found by M8.** The simulator's spike replays normal traffic at
-10x the rate over the same 60 synthetic residents: each one makes about 33
-visits in 10 minutes. Ordinary typos then reach the brute-force threshold (10
-failures in 10 minutes), which produced 24 false findings, all during spikes.
-None peaked outside a spike. Not changed yet; see
-[detections_analysis.txt](bench/results/2026-12-23-m8-measurements/detections_analysis.txt).
+**Found by M8, fixed in M9.**
+- M8's spikes replayed normal traffic at 10x the rate over the same 60
+  synthetic residents: about 33 visits each in 10 minutes. Ordinary typos
+  then reached the brute-force threshold, which produced 24 false findings,
+  all during spikes.
+- M9 changed the simulator, not the rule: a spike is now 10x the *people*
+  (a crowd of 600, each at the normal rate; ADR 0028). The same 4-hour
+  session was re-run with the same seeds
+  ([bench/results/2026-12-23-m9-spike-crowd/](bench/results/2026-12-23-m9-spike-crowd/README.txt)):
+
+| What (M9 session, 2026-12-23 20:00–24:00 UTC) | Result |
+|---|---|
+| False brute-force findings | **0** (M8: 24) |
+| Attacks flagged | 4 of 5, as in M8. The miss is a brute force against an account the simulator had disabled, excluded by design |
+| Rows inserted per run | normal: p50 746, max 828; spike: p50 5,644, max 5,892 |
+| Seconds per run | normal: p50 1.40, max 1.84; spike: p50 2.69, max 2.86 |
+| Load latency | p50 5.8 min, p95 13.1 min (n = 32,023) |
+| After the session | Keycloak 78,254 events = 78,254 loaded; 0 duplicates, 0 missing, 0 extra |
+
+![Demo: the Grafana dashboard, then Airflow's incremental DAG and its runs](docs/demo.gif)
+
+*Recorded 2026-12-24 at 00:09 UTC, after both sessions (synthetic data;
+`docs/demo.gif`).*
+- *The tiles and charts cover the last 24 hours. The gap from 17:03 to 19:46 UTC
+  is the time the Docker daemon was stopped.*
+- *"Quarantined 50" is the 50 bad events injected in M8.*
+- *The suspicious-activity panels cover 3 days, so they still show M8's 24
+  false findings from Dec 23, made before the fix. The M9 session added
+  none.*
 
 ## Roadmap
 | Milestone | Scope | Status |
@@ -175,7 +201,7 @@ None peaked outside a spike. Not changed yet; see
 | M6 | BigQuery copy (optional, sandbox), change detection per day | done (real BigQuery run not measured yet) |
 | M7 | Summaries, suspicious activity, DAG 2, Grafana dashboard | done |
 | M8 | Measurements | done (BigQuery not measured yet) |
-| M9 | Final docs and demo | not started |
+| M9 | Spike fix and re-measure, system design, final docs, demo | done |
 
 ## Repo map
 | Path | Contents |
@@ -186,10 +212,10 @@ None peaked outside a spike. Not changed yet; see
 | `sql/` | Numbered PostgreSQL migrations; `sql/summaries/` summary SQL; `sql/bigquery/` BigQuery queries |
 | `scripts/` | Developer tools (recording API fixtures) |
 | `tests/` | `unit/` (no network, recorded Keycloak fixtures), `integration/` (Docker stack), `dags/` (inside the Airflow image) |
-| `bench/` | Measurement scripts and dated raw results |
+| `bench/` | Measurement scripts (`bench/m8/`: reconcile against Keycloak, session driver, run stats, injection, backfill and crash, dashboard timings, detections) and dated raw results |
 | `deploy/` | Keycloak realm import, Dockerfiles, Grafana provisioning and dashboard (`deploy/grafana/`) |
 | `docker-compose.yml` | The whole local stack |
-| `docs/` | Architecture, data model, data quality, idempotency and late data, runbook, ADRs |
+| `docs/` | System design, architecture, data model, data quality, idempotency and late data, runbook, ADRs |
 | `secrets/` | Not in git: your local service-account key (`gcp-key.json`) |
 
 ## License

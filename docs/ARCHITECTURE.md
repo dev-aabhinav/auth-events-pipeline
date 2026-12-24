@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **updated in M8** (source, simulator, extract, transform, load, Airflow scheduling, the BigQuery copy, summaries, suspicious activity and the Grafana dashboard built and verified; the BigQuery side only against a fake client so far). M8 measured the whole path on one machine: see the README's "Measured results" and `bench/results/2026-12-23-m8-measurements/`. Each section is updated in the milestone that
+Status: **final (M9)** (source, simulator, extract, transform, load, Airflow scheduling, the BigQuery copy, summaries, suspicious activity and the Grafana dashboard built and verified; the BigQuery side only against a fake client so far). M8 measured the whole path on one machine, and M9 re-measured after the spike fix: see the README's "Measured results", `bench/results/2026-12-23-m8-measurements/` and `bench/results/2026-12-23-m9-spike-crowd/`. Requirements, failure modes and scaling: [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md). Each section is updated in the milestone that
 builds it. Anything not yet verified against the running system is marked
 *to verify*. All data in this project is synthetic.
 
@@ -242,7 +242,8 @@ flowchart LR
     TOK & ADM --> KC[(Keycloak events +<br/>admin events, 7-day expiry)]
     PE[pipeline-extractor<br/>view-events, view-users,<br/>kc-admin-api scope] -->|read only| KC
 ```
-Modes: normal, spike (10×), quiet, brute-force, spray (M7), admin (ADR 0016). All
+Modes: normal, spike (10× the visits from a crowd of 10× the people, M9, ADR 0028), quiet,
+brute-force, spray (M7), admin (ADR 0016). All
 identities are synthetic: RFC 2606 email domain, RFC 5737 IP ranges.
 
 ## 4. DAG 2: `auth_events_daily_summary` (hourly at :07, built in M7)
