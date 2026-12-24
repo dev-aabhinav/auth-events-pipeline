@@ -1,0 +1,44 @@
+$ PYTHONPATH=. .venv/bin/python -m bench.m8.detections --from 2026-12-23T12:45:00+00:00 --to 2026-12-23T16:45:00+00:00 --session-log bench/results/2026-12-23-m8-measurements/session_log.tsv
+# detections for windows ending in [2026-12-23T12:45:00+00:00, 2026-12-23T16:45:00+00:00)
+# rules: brute force >= 10 failures in 0:10:00, spray >= 5 accounts in 1:00:00, user_disabled excluded
+# at 2026-12-23T19:50:06+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+
+## attacks in the session log
+mode	started	target	failures	errors	peak_in_rule	flagged
+brute-force	13:20	meera.sharma12	40	invalid_user_credentials	40	yes
+brute-force	14:20	aditya.menon29	41	user_disabled	0	no
+spray	14:35	ip 8d6a4c15	15	-	12	yes
+brute-force	15:20	riya.rao28	40	invalid_user_credentials	41	yes
+brute-force	16:20	aarav.reddy90	40	invalid_user_credentials	40	yes
+
+## findings (subject, peak, peak window end, overlaps a spike)
+brute_force	meera.sharma12	40	2026-12-23T13:21:00+00:00	attack	-
+brute_force	kabir.gupta36	12	2026-12-23T13:55:41+00:00	FALSE	spike
+brute_force	meera.iyer75	12	2026-12-23T12:59:46+00:00	FALSE	spike
+brute_force	aarav.reddy90	40	2026-12-23T16:21:00+00:00	attack	-
+brute_force	riya.rao28	41	2026-12-23T15:21:01+00:00	attack	-
+brute_force	mira.nair65	11	2026-12-23T16:00:00+00:00	FALSE	spike
+brute_force	diya.gupta1	14	2026-12-23T14:59:35+00:00	FALSE	spike
+brute_force	farhan.gupta88	12	2026-12-23T12:59:29+00:00	FALSE	spike
+brute_force	riya.kulkarni83	11	2026-12-23T15:57:08+00:00	FALSE	spike
+brute_force	rohan.gupta96	14	2026-12-23T14:59:19+00:00	FALSE	spike
+brute_force	meera.gupta9	14	2026-12-23T12:59:07+00:00	FALSE	spike
+brute_force	farhan.joshi21	12	2026-12-23T13:58:02+00:00	FALSE	spike
+brute_force	zoya.mehta34	11	2026-12-23T14:57:00+00:00	FALSE	spike
+brute_force	sameer.khan11	11	2026-12-23T15:59:26+00:00	FALSE	spike
+brute_force	kabir.sharma59	12	2026-12-23T13:59:43+00:00	FALSE	spike
+brute_force	farhan.das8	10	2026-12-23T12:56:27+00:00	FALSE	spike
+brute_force	leela.sharma12	11	2026-12-23T12:59:53+00:00	FALSE	spike
+brute_force	meera.verma69	12	2026-12-23T15:57:03+00:00	FALSE	spike
+brute_force	isha.gupta21	15	2026-12-23T14:59:49+00:00	FALSE	spike
+brute_force	isha.sharma77	15	2026-12-23T14:01:43+00:00	FALSE	spike
+brute_force	omar.reddy8	11	2026-12-23T12:59:04+00:00	FALSE	spike
+brute_force	kabir.gupta13	16	2026-12-23T12:59:06+00:00	FALSE	spike
+brute_force	meera.gupta5	13	2026-12-23T15:57:12+00:00	FALSE	spike
+brute_force	nisha.sharma72	10	2026-12-23T15:59:47+00:00	FALSE	spike
+brute_force	pooja.nair90	17	2026-12-23T13:00:00+00:00	FALSE	spike
+brute_force	riya.khan97	11	2026-12-23T14:58:56+00:00	FALSE	spike
+brute_force	ananya.bose82	12	2026-12-23T14:00:38+00:00	FALSE	spike
+spray	ip 8d6a4c15	12	2026-12-23T14:36:37+00:00	attack	spike
+
+RESULT: attacks flagged 4 of 5; false findings 24 (24 with the peak window overlapping a spike)

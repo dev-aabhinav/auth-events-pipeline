@@ -1,0 +1,19 @@
+# detections for windows ending in [2026-12-23T20:00:00+00:00, 2026-12-24T00:00:00+00:00)
+# rules: brute force >= 10 failures in 0:10:00, spray >= 5 accounts in 1:00:00, user_disabled excluded
+# at 2026-12-24T00:02:35+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+
+## attacks in the session log
+mode	started	target	failures	errors	peak_in_rule	flagged
+brute-force	20:35	meera.sharma12	40	invalid_user_credentials	40	yes
+brute-force	21:35	aditya.menon29	41	user_disabled	0	no
+spray	21:50	ip 8d6a4c15	15	-	12	yes
+brute-force	22:35	riya.rao28	40	invalid_user_credentials	41	yes
+brute-force	23:35	aarav.reddy90	40	invalid_user_credentials	40	yes
+
+## findings (subject, peak, peak window end, overlaps a spike)
+brute_force	meera.sharma12	40	2026-12-23T20:35:59+00:00	attack	-
+brute_force	aarav.reddy90	40	2026-12-23T23:36:00+00:00	attack	-
+brute_force	riya.rao28	41	2026-12-23T22:36:00+00:00	attack	-
+spray	ip 8d6a4c15	12	2026-12-23T21:51:37+00:00	attack	spike
+
+RESULT: attacks flagged 4 of 5; false findings 0 (0 with the peak window overlapping a spike)

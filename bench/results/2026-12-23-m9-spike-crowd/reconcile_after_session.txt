@@ -1,0 +1,14 @@
+# reconcile warehouse against Keycloak realm 'demo'
+# events in [1970-01-01T00:00:00+00:00, 2026-12-24T00:00:00+00:00)
+# at 2026-12-24T00:02:35+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+stream	day	keycloak	loaded	quarantined	duplicates	missing	extra
+admin	2026-12-19	86	86	0	0	0	0
+admin	2026-12-20	8	8	0	0	0	0
+admin	2026-12-21	19	19	0	0	0	0
+admin	2026-12-23	762	762	0	0	0	0
+user	2026-12-19	1401	1401	0	0	0	0
+user	2026-12-20	976	976	0	0	0	0
+user	2026-12-21	2356	2356	0	0	0	0
+user	2026-12-23	72646	72646	0	0	0	0
+total		78254	78254	0	0	0	0
+RESULT: OK

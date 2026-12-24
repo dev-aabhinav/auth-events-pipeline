@@ -1,0 +1,63 @@
+# scheduled runs with interval end in (2026-12-23T20:00:00+00:00, 2026-12-24T00:00:00+00:00]
+# at 2026-12-24T00:02:34+00:00; 4 vCPU, 15.7 GiB RAM, Linux 6.18.44-fc-v5705, Docker 29.9.3, Python 3.13.18
+run_id	class	status	attempt	extracted	inserted	updated	unchanged	quarantined	wall_s	extract_s	user_lookup_s	transform_s	load_s
+scheduled__2026-12-23T20:15:00+00:00	spike	success	1	6049	5568	0	481	0	2.685	0.659	0.089	0.275	0.255
+scheduled__2026-12-23T20:30:00+00:00	after_spike	success	1	6123	809	0	5314	0	2.601	0.561	0.062	0.277	0.195
+scheduled__2026-12-23T20:45:00+00:00	normal	success	1	1303	780	0	523	0	1.722	0.124	0.082	0.152	0.089
+scheduled__2026-12-23T21:00:00+00:00	normal	success	1	1287	746	0	541	0	1.064	0.147	0.058	0.113	0.074
+scheduled__2026-12-23T21:15:00+00:00	spike	success	1	6256	5767	0	489	0	2.855	0.561	0.070	0.296	0.328
+scheduled__2026-12-23T21:30:00+00:00	after_spike	success	1	6250	751	0	5499	0	2.708	0.543	0.064	0.273	0.191
+scheduled__2026-12-23T21:45:00+00:00	normal	success	1	1248	756	0	492	0	1.102	0.112	0.061	0.110	0.072
+scheduled__2026-12-23T22:00:00+00:00	normal	success	1	1296	783	0	513	0	1.402	0.311	0.079	0.127	0.081
+scheduled__2026-12-23T22:15:00+00:00	spike	success	1	6215	5644	0	571	0	2.523	0.550	0.068	0.294	0.255
+scheduled__2026-12-23T22:30:00+00:00	after_spike	success	1	6078	707	0	5371	0	2.190	0.518	0.066	0.289	0.208
+scheduled__2026-12-23T22:45:00+00:00	normal	success	1	1280	828	0	452	0	1.282	0.160	0.076	0.135	0.093
+scheduled__2026-12-23T23:00:00+00:00	normal	success	1	1320	733	0	587	0	1.400	0.120	0.058	0.114	0.089
+scheduled__2026-12-23T23:15:00+00:00	spike	success	1	6374	5892	0	482	0	2.717	0.580	0.062	0.305	0.362
+scheduled__2026-12-23T23:30:00+00:00	after_spike	success	1	6422	797	0	5625	0	2.657	0.576	0.058	0.285	0.220
+scheduled__2026-12-23T23:45:00+00:00	normal	success	1	1253	739	0	514	0	1.835	0.109	0.051	0.113	0.075
+scheduled__2026-12-24T00:00:00+00:00	normal	success	1	1245	723	0	522	0	1.496	0.119	0.052	0.118	0.076
+
+## all: 16 runs, 16 succeeded, 0 needed a retry
+events extracted per run: p50 1320 | p95 6422 | max 6422 | n 16
+rows inserted per run: p50 780 | p95 5892 | max 5892 | n 16
+rows unchanged per run (overlap re-reads): p50 522 | p95 5625 | max 5625 | n 16
+seconds per run (wall): p50 1.835 | p95 2.855 | max 2.855 | n 16
+seconds in extract: p50 0.311 | p95 0.659 | max 0.659 | n 16
+seconds in user_lookup: p50 0.062 | p95 0.089 | max 0.089 | n 16
+seconds in transform: p50 0.152 | p95 0.305 | max 0.305 | n 16
+seconds in load: p50 0.093 | p95 0.362 | max 0.362 | n 16
+
+## normal: 8 runs, 8 succeeded, 0 needed a retry
+events extracted per run: p50 1280 | p95 1320 | max 1320 | n 8
+rows inserted per run: p50 746 | p95 828 | max 828 | n 8
+rows unchanged per run (overlap re-reads): p50 514 | p95 587 | max 587 | n 8
+seconds per run (wall): p50 1.400 | p95 1.835 | max 1.835 | n 8
+seconds in extract: p50 0.120 | p95 0.311 | max 0.311 | n 8
+seconds in user_lookup: p50 0.058 | p95 0.082 | max 0.082 | n 8
+seconds in transform: p50 0.114 | p95 0.152 | max 0.152 | n 8
+seconds in load: p50 0.076 | p95 0.093 | max 0.093 | n 8
+
+## spike: 4 runs, 4 succeeded, 0 needed a retry
+events extracted per run: p50 6215 | p95 6374 | max 6374 | n 4
+rows inserted per run: p50 5644 | p95 5892 | max 5892 | n 4
+rows unchanged per run (overlap re-reads): p50 482 | p95 571 | max 571 | n 4
+seconds per run (wall): p50 2.685 | p95 2.855 | max 2.855 | n 4
+seconds in extract: p50 0.561 | p95 0.659 | max 0.659 | n 4
+seconds in user_lookup: p50 0.068 | p95 0.089 | max 0.089 | n 4
+seconds in transform: p50 0.294 | p95 0.305 | max 0.305 | n 4
+seconds in load: p50 0.255 | p95 0.362 | max 0.362 | n 4
+
+## after_spike: 4 runs, 4 succeeded, 0 needed a retry
+events extracted per run: p50 6123 | p95 6422 | max 6422 | n 4
+rows inserted per run: p50 751 | p95 809 | max 809 | n 4
+rows unchanged per run (overlap re-reads): p50 5371 | p95 5625 | max 5625 | n 4
+seconds per run (wall): p50 2.601 | p95 2.708 | max 2.708 | n 4
+seconds in extract: p50 0.543 | p95 0.576 | max 0.576 | n 4
+seconds in user_lookup: p50 0.062 | p95 0.066 | max 0.066 | n 4
+seconds in transform: p50 0.277 | p95 0.289 | max 0.289 | n 4
+seconds in load: p50 0.195 | p95 0.220 | max 0.220 | n 4
+
+load latency, minutes (loaded_at - event_time): p50 5.8 | p95 13.1 | max 15.1 | n 32023
+quarantine share: 0 of 32023 distinct events (0.000%)
+run status: {'success': 16}
