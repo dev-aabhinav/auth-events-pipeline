@@ -85,3 +85,16 @@ def test_the_logins_panel_sees_the_row(conn: psycopg.Connection[Any]) -> None:
     with conn.transaction(force_rollback=True):
         conn.execute("SET LOCAL ROLE dashboard_reader")
         assert conn.execute(expand_macros(query)).fetchone() == (1,)
+
+
+def test_the_dashboard_role_has_a_query_timeout_and_connection_cap(
+    conn: psycopg.Connection[Any],
+) -> None:
+    # Migration 006 (ADR 0029): on the public demo VM, anonymous viewers can
+    # send their own SELECT through Grafana. These settings apply at login, so
+    # they're read from the catalog here rather than through SET ROLE.
+    config, limit = conn.execute(
+        "SELECT rolconfig, rolconnlimit FROM pg_roles WHERE rolname = 'dashboard_reader'"
+    ).fetchone() or (None, None)
+    assert "statement_timeout=5s" in (config or [])
+    assert limit == 10
